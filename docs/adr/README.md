@@ -1,0 +1,15 @@
+# Architecture decision records
+
+Each record answers four questions: what had to be decided, which options there were, what was chosen and what that costs.
+
+| No. | Decision | Status |
+| --- | --- | --- |
+| [0001](0001-storage.md) | Games deposit data on Nostr relays, archives go to a file or IPFS | accepted |
+| [0002](0002-admin-identity.md) | An admin is a passkey, with twelve recovery words as a backup | accepted |
+| [0003](0003-encryption.md) | Data is encrypted to one inbox key, which passkeys unlock through PRF | accepted |
+| [0004](0004-crypto-network.md) | Payments and contracts run on Base, in EURC | accepted |
+| [0005](0005-visualization.md) | Charts are drawn with Vega-Lite | accepted |
+| [0006](0006-contests-and-cheating.md) | The admin confirms the winners, the contract holds the money | accepted |
+| [0007](0007-donations.md) | Organizations claim donations with a certificate the contract checks itself | accepted |
+
+Records are not edited once accepted; a new record replaces an old one.

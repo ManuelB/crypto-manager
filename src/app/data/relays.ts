@@ -1,0 +1,91 @@
+import type { AbstractRelay } from 'nostr-tools/abstract-relay';
+import type { Filter } from 'nostr-tools/filter';
+import { SimplePool } from 'nostr-tools/pool';
+import type { Event } from 'nostr-tools/pure';
+
+const PAGE = 500;
+const MAX_PAGES = 200;
+const TIMEOUT_MS = 8_000;
+const PAGE_TIMEOUT_MS = 20_000;
+
+const pool = new SimplePool();
+
+export class RelayError extends Error {}
+
+/** Publishes to all relays. Only fails if not a single one accepts the event. */
+export async function publish(relays: string[], event: Event): Promise<void> {
+  const results = await Promise.allSettled(pool.publish(relays, event, { maxWait: TIMEOUT_MS }));
+  if (!results.some((r) => r.status === 'fulfilled')) {
+    throw new RelayError('No relay accepted the data. Check your internet connection and the relays in the settings.');
+  }
+}
+
+/** The latest version of a replaceable event across all relays. */
+export async function fetchLatest(relays: string[], filter: Filter): Promise<Event | null> {
+  const events = await pool.querySync(relays, filter, { maxWait: TIMEOUT_MS });
+  return events.reduce<Event | null>((newest, e) => (newest && newest.created_at >= e.created_at ? newest : e), null);
+}
+
+export interface RelayReport {
+  relay: string;
+  count: number;
+  error?: string;
+}
+
+/**
+ * Reads all matching events, page by page from new to old on each relay, and verifies their signatures.
+ *
+ * `known` holds id and time of all events we already have, and grows along the way. Known events are not verified
+ * again: with four relays holding the same data, that saves three quarters of the computing time.
+ */
+export async function fetchAll(
+  relays: string[], filter: Filter, known: Map<string, number>, onEvents: (events: Event[]) => Promise<void>,
+): Promise<RelayReport[]> {
+  return Promise.all(relays.map(async (relay) => {
+    const seen = new Set<string>();
+    try {
+      const connection = await pool.ensureRelay(relay, { connectionTimeout: TIMEOUT_MS });
+      let until: number | undefined;
+      for (let page = 0; page < MAX_PAGES; page++) {
+        const { ids, fresh } = await readPage(connection, { ...filter, limit: PAGE, ...(until ? { until } : {}) }, known);
+        if (fresh.length > 0) await onEvents(fresh);
+        const next = ids.filter((id) => !seen.has(id) && known.has(id));
+        if (next.length === 0) break;
+        next.forEach((id) => seen.add(id));
+        // `until` includes that second; otherwise simultaneous events at the page boundary would be lost.
+        until = next.reduce((oldest, id) => Math.min(oldest, known.get(id)!), Infinity);
+      }
+      return { relay, count: seen.size };
+    } catch (error) {
+      return { relay, count: seen.size, error: error instanceof Error ? error.message : String(error) };
+    }
+  }));
+}
+
+function readPage(relay: AbstractRelay, filter: Filter, known: Map<string, number>): Promise<{ ids: string[]; fresh: Event[] }> {
+  return new Promise((resolve, reject) => {
+    const ids: string[] = [];
+    const fresh: Event[] = [];
+    const deadline = Date.now() + PAGE_TIMEOUT_MS;
+    let done = false;
+    const subscription = relay.subscribe([filter], {
+      eoseTimeout: PAGE_TIMEOUT_MS,
+      alreadyHaveEvent: (id) => known.has(id),
+      receivedEvent: (_, id) => ids.push(id),
+      onevent(event) {
+        known.set(event.id, event.created_at);
+        fresh.push(event);
+      },
+      oneose() {
+        done = true;
+        subscription.close();
+        // The library also reports "done" when time runs out. But half a leaderboard must not pass for a whole one.
+        if (Date.now() >= deadline) reject(new RelayError('answers too slowly, data incomplete'));
+        else resolve({ ids, fresh });
+      },
+      onclose(reason) {
+        if (!done) reject(new RelayError(`connection closed: ${reason}`));
+      },
+    });
+  });
+}

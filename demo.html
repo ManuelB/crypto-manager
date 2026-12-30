@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="./icon.svg" />
+    <title>Test game · Crypto Manager</title>
+  </head>
+  <body>
+    <main>
+      <h1>Test game</h1>
+      <p class="lead">Sends real packets to your key with the tracking SDK. Use it to check that everything arrives.</p>
+      <form class="card" id="game">
+        <label class="field"><span>Public key (npub…)</span><input id="key" class="mono" required spellcheck="false" /></label>
+        <div class="row">
+          <label class="field"><span>ID of the game</span><input id="app" required /></label>
+          <label class="field"><span>Board</span><input id="board" value="arcade" required /></label>
+        </div>
+        <div class="row">
+          <label class="field"><span>Points</span><input id="points" type="number" value="1200" min="0" required /></label>
+          <label class="field"><span>Length in s</span><input id="seconds" type="number" value="95" min="0" required /></label>
+          <label class="field"><span>Nickname</span><input id="nickname" value="Mia" /></label>
+        </div>
+        <label class="field"><span>Base address for a prize (optional)</span><input id="wallet" class="mono" placeholder="0x…" spellcheck="false" /></label>
+        <p><label><input id="consent" type="checkbox" /> Allow statistics</label></p>
+        <button class="primary">Play a round</button>
+        <p id="log" class="hint" role="status"></p>
+      </form>
+    </main>
+    <script type="module" src="/src/demo/demo.ts"></script>
+  </body>
+</html>
