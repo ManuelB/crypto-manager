@@ -1,14 +1,17 @@
-import { decode } from 'nostr-tools/nip19';
 import { encrypt, getConversationKey } from 'nostr-tools/nip44';
 import { finalizeEvent, generateSecretKey } from 'nostr-tools/pure';
 import {
   cleanBatch, cleanEvent, DEFAULT_RELAYS, isAppId, isWalletAddress, RETENTION_DAYS, TRACK_KIND,
   type Batch, type TrackEvent, type Value,
 } from '../shared/protocol';
+import { publicKeyOf } from './key';
 import { Outbox } from './outbox';
+import { forget, recall, remember } from './storage';
 
 const DAY_S = 86_400;
-const FLUSH_MS = 10_000;
+const TICK_MS = 10_000;
+/** Events are sent this soon, together with others that follow at once. */
+const COLLECT_MS = 1_000;
 const REF_DAYS = 30;
 /** The first report comes early, because it decides whether a referred visit counts. */
 const FIRST_ACTIVE_REPORT_S = 30;
@@ -41,7 +44,7 @@ export interface Tracker {
   consent(granted: boolean): void;
   track(name: string, data?: Record<string, Value | undefined>): void;
   score(score: Score): void;
-  /** Sends what has been collected right away. Otherwise that happens every ten seconds and when leaving the page. */
+  /** Sends what has been collected right away. Otherwise that happens after a second and when leaving the page. */
   flush(): void;
 }
 
@@ -60,6 +63,7 @@ export function createTracker({ app, adminKey, relays = DEFAULT_RELAYS }: Tracke
   let ref: string | undefined;
   let waiting: TrackEvent[] = [];
   let timer: ReturnType<typeof setInterval> | undefined;
+  let collecting: ReturnType<typeof setTimeout> | undefined;
   let visibleSince: number | null = null;
   let reportActiveAfter = FIRST_ACTIVE_REPORT_S;
 
@@ -68,6 +72,7 @@ export function createTracker({ app, adminKey, relays = DEFAULT_RELAYS }: Tracke
       granted = false;
       waiting = [];
       clearInterval(timer);
+      clearTimeout(collecting);
       outbox.discard();
       forget(keys.player);
       forget(keys.ref);
@@ -79,7 +84,7 @@ export function createTracker({ app, adminKey, relays = DEFAULT_RELAYS }: Tracke
     remember(keys.player, player);
     ref = affiliate();
     visibleSince = document.visibilityState === 'visible' ? Date.now() : null;
-    timer = setInterval(tick, FLUSH_MS);
+    timer = setInterval(tick, TICK_MS);
     outbox.resend();
     track('session_start', { from: referringSite(), lang: navigator.language, touch: matchMedia('(pointer: coarse)').matches });
   }
@@ -95,8 +100,11 @@ export function createTracker({ app, adminKey, relays = DEFAULT_RELAYS }: Tracke
   function track(name: string, data: Record<string, Value | undefined> = {}): void {
     if (!granted) return;
     const event = cleanEvent({ n: name, t: now(), d: data });
-    if (event) waiting.push(event);
-    else console.warn(`Crypto Manager: event "${name}" has an invalid format`);
+    if (event) {
+      waiting.push(event);
+      clearTimeout(collecting);
+      collecting = setTimeout(flush, COLLECT_MS);
+    } else console.warn(`Crypto Manager: event "${name}" has an invalid format`);
   }
 
   function score({ board, points, seconds, nickname, wallet }: Score): void {
@@ -105,6 +113,7 @@ export function createTracker({ app, adminKey, relays = DEFAULT_RELAYS }: Tracke
   }
 
   function flush(): void {
+    clearTimeout(collecting);
     if (!granted || waiting.length === 0) return;
     try {
       const batch: Batch | null = cleanBatch({ v: 1, app, s: session, p: player, ref, ev: waiting });
@@ -157,15 +166,6 @@ export function createTracker({ app, adminKey, relays = DEFAULT_RELAYS }: Tracke
   return { consent, track, score, flush };
 }
 
-function publicKeyOf(key: string): string {
-  if (/^[0-9a-f]{64}$/.test(key)) return key;
-  if (key.startsWith('npub1')) {
-    const decoded = decode(key);
-    if (decoded.type === 'npub') return decoded.data;
-  }
-  throw new Error('adminKey: public key from Crypto Manager expected (npub…)');
-}
-
 /** Only the name of the website, never the full address. */
 function referringSite(): string | undefined {
   try {
@@ -180,28 +180,4 @@ const now = () => Math.floor(Date.now() / 1000);
 
 function randomId(): string {
   return Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('');
-}
-
-function recall<T>(key: string): T | null {
-  try {
-    return JSON.parse(localStorage.getItem(key) ?? 'null');
-  } catch {
-    return null;
-  }
-}
-
-function remember(key: string, value: unknown): void {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Without storage, the ID is only valid for this visit.
-  }
-}
-
-function forget(key: string): void {
-  try {
-    localStorage.removeItem(key);
-  } catch {
-    // No storage, nothing to delete.
-  }
 }

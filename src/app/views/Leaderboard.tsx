@@ -4,6 +4,7 @@ import { formatTime, monthOf, monthRange } from '../analytics/time';
 import { useApp } from '../state';
 import { Card, Empty, Field, formatNumber, Page } from '../ui/basics';
 import { Address, AppPicker, MonthPicker, NoGames } from '../ui/parts';
+import { PublicLeaderboard } from './PublicLeaderboard';
 
 const TOP = 100;
 
@@ -32,7 +33,7 @@ export function Leaderboard() {
         <MonthPicker value={month} onChange={setMonth} />
       </>
     }>
-      <Card>
+      <Card title="Your statistics" hint="Encrypted results of players who allowed statistics. Contests are based on these.">
         {!result || result.standings.length === 0 ? <Empty>No results for this month yet.</Empty> : (
           <table>
             <thead><tr><th className="num">Place</th><th>Player</th><th className="num">Points</th><th className="num">Rounds</th><th>Achieved</th><th>Wallet</th></tr></thead>
@@ -64,6 +65,7 @@ export function Leaderboard() {
           </table>
         </details>
       )}
+      {app && board && <PublicLeaderboard app={app.id} board={board} month={month} />}
     </Page>
   );
 }

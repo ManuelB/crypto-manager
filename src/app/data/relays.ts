@@ -7,8 +7,11 @@ const PAGE = 500;
 const MAX_PAGES = 200;
 const TIMEOUT_MS = 8_000;
 const PAGE_TIMEOUT_MS = 20_000;
+const RETRY_MS = [1_000, 2_000, 5_000, 15_000, 30_000];
+const STABLE_MS = 60_000;
 
-const pool = new SimplePool();
+// The ping notices connections that died without a word, for example while the computer was asleep.
+const pool = new SimplePool({ enablePing: true });
 
 export class RelayError extends Error {}
 
@@ -60,6 +63,66 @@ export async function fetchAll(
       return { relay, count: seen.size, error: error instanceof Error ? error.message : String(error) };
     }
   }));
+}
+
+interface Followed {
+  onEvent(event: Event): void;
+  /** Number of relays that push new events right now */
+  onStatus(connected: number): void;
+  /** A relay is ready. It only pushes what arrives from now on, so everything before that has to be fetched. */
+  onConnected(): void;
+}
+
+/**
+ * Keeps a subscription open on every relay, so events arrive the moment they are sent. Lost connections are opened
+ * again with growing pauses. The library verifies the signatures. Returns a function that ends it all.
+ */
+export function follow(relays: string[], filter: Filter, { onEvent, onStatus, onConnected }: Followed): () => void {
+  const connected = new Set<string>();
+  const open = new Set<{ close(): void }>();
+  let ended = false;
+
+  async function keep(relay: string): Promise<void> {
+    for (let failures = 0; !ended; failures++) {
+      let since = Infinity;
+      try {
+        const connection = await pool.ensureRelay(relay, { connectionTimeout: TIMEOUT_MS });
+        if (ended) return;
+        await new Promise<void>((resolve) => {
+          const deadline = Date.now() + PAGE_TIMEOUT_MS;
+          // The limit only applies to stored events. There is no `since`: packets sent late carry an old date.
+          const subscription = connection.subscribe([{ ...filter, limit: 1 }], {
+            eoseTimeout: PAGE_TIMEOUT_MS,
+            onevent: (event) => { if (!ended) onEvent(event); },
+            oneose() {
+              if (Date.now() >= deadline) return subscription.close(); // no answer, the library only ran out of time
+              since = Date.now();
+              connected.add(relay);
+              onStatus(connected.size);
+              onConnected();
+            },
+            onclose() {
+              open.delete(subscription);
+              resolve();
+            },
+          });
+          open.add(subscription);
+        });
+      } catch {
+        // Not reachable. The next attempt follows.
+      }
+      if (ended) return;
+      if (connected.delete(relay)) onStatus(connected.size);
+      if (Date.now() - since > STABLE_MS) failures = 0;
+      await new Promise((done) => setTimeout(done, RETRY_MS[Math.min(failures, RETRY_MS.length - 1)]));
+    }
+  }
+  relays.forEach((relay) => void keep(relay));
+
+  return () => {
+    ended = true;
+    open.forEach((subscription) => subscription.close());
+  };
 }
 
 function readPage(relay: AbstractRelay, filter: Filter, known: Map<string, number>): Promise<{ ids: string[]; fresh: Event[] }> {

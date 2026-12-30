@@ -35,12 +35,14 @@ I tried seven public relays with three encrypted throwaway events each. nos.lol,
 - The SDK bundles events into packets, encrypts them to the admin's public key ([0003](0003-encryption.md)) and sends them to four relays: nos.lol, relay.primal.net, nostr.mom and offchain.pub. One accepting relay is enough; until then the packet waits in the browser and is sent again on the next visit.
 - Packets carry an expiry date of 100 days, which covers one monthly contest and its evaluation.
 - The manager reads all relays, verifies signatures, drops duplicates and keeps its own copy in IndexedDB.
+- While it is open, it also keeps a subscription on every relay, so new packets appear at once. Relays only push what arrives from then on. After every new connection the manager therefore fetches the last seven days again.
 - An archive is one compressed file per month with the original, still encrypted packets. Its name is its IPFS CID. It is created with every payout, and the CID goes on the chain as evidence.
 - Uploading archives to IPFS through Pinata is optional and needs the admin's own API key. The free plan has 1 GB and 500 files ([pricing](https://pinata.cloud/pricing)).
 
 ## Consequences
 
 - No server, no account and no cost for collecting data.
+- Real time is possible. The four relays delivered new packets within 0.1 to 0.6 seconds, and the connections were stable during a test of 70 seconds.
 - Relays are run by volunteers and promise nothing. Data that is not fetched in time can be lost. Open the manager at least every few weeks.
 - Everyone can see that packets arrive for this public key, how many, when and how large they are. The content stays unreadable.
 - Everyone can send packets to this key, including forged ones. See [0006](0006-contests-and-cheating.md).

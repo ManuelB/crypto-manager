@@ -6,7 +6,8 @@ Statistics, leaderboards, an affiliate program, contests and donations for brows
 
 | Area | What it does |
 | --- | --- |
-| Overview, Leaderboard | Games deposit encrypted data with a small SDK, only you can read it |
+| Overview, Leaderboard | Games deposit encrypted data with a small SDK, only you can read it. While the app is open, new data appears within a second |
+| Public leaderboard | Players publish their best results under a pseudonym, live for everyone and without a server. You can hide unsuitable names |
 | Affiliates | Whoever sends players with `?ref=<their address>` gets a commission |
 | Contests | Prize money is locked in a smart contract, for the most points or the most traffic in a month |
 | Donations | Collect for an organization that claims the money with the key of its TLS certificate. After 90 days the rest goes to an address of your choice |
@@ -57,16 +58,16 @@ Every push to `main` runs the unit tests and publishes the app on GitHub Pages (
 - **Use a domain of its own.** A passkey only works on the domain it was created on, and every page on that domain can ask for it. All projects of an account share `<account>.github.io` ([details](docs/adr/0008-hosting.md)).
 - Add a second passkey on another device, and try everything on the test network first. Free test money: [EURC](https://faucet.circle.com), and ETH from a Base Sepolia faucet.
 - Have the contracts audited, above all `X509.sol`, which decides who gets donations.
-- Scores and visits can be forged. Look at the results before you confirm winners.
+- Scores and visits can be forged, on the public leaderboard as well. Look at the results before you confirm winners.
 - Clarify the legal side: consent for data of children, rules and taxes for contests, collecting donations in someone else's name.
 
 ## Layout
 
 ```
-src/sdk        Tracking SDK for games
+src/sdk        SDK for games: statistics and public leaderboard
 src/app        The manager
 src/donate     Public donation page
-src/shared     Data format used by SDK and manager
+src/shared     Data formats used by SDK and manager
 contracts      Smart contracts and their tests
 e2e            End-to-end test
 ```

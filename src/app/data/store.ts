@@ -26,6 +26,13 @@ interface Schema extends DBSchema {
   packets: { key: string; value: Row; indexes: { at: number } };
 }
 
+/** Adds entries that are not there yet. Returns the same list if there is nothing new. */
+export function mergeEntries(old: Entry[], more: Entry[]): Entry[] {
+  const present = new Set(old.map((e) => e.id));
+  const fresh = more.filter((e) => !present.has(e.id));
+  return fresh.length === 0 ? old : [...old, ...fresh].sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
+}
+
 const OVERLAP_S = 7 * 86_400;
 const DAY_S = 86_400;
 
@@ -36,6 +43,11 @@ export class Store {
     private readonly session: Session,
     private readonly box: CryptoKey,
   ) {}
+
+  /** Everything that games have sent to this key */
+  get filter() {
+    return { kinds: [TRACK_KIND], '#p': [this.session.publicKey] };
+  }
 
   static async open(session: Session): Promise<Store> {
     const db = await openDB<Schema>(`crypto-manager-${session.publicKey.slice(0, 16)}`, 1, {
@@ -64,22 +76,23 @@ export class Store {
     const known = new Map(rows.map((r) => [r.id, r.at]));
     const newest = rows.at(-1);
     const since = newest && !full ? { since: newest.at - OVERLAP_S } : {};
-    return fetchAll(relays, { kinds: [TRACK_KIND], '#p': [this.session.publicKey], ...since }, known, async (events) => {
+    return fetchAll(relays, { ...this.filter, ...since }, known, async (events) => {
       await this.add(events);
     });
   }
 
-  /** Adds packets whose signature has been verified. Unreadable ones are skipped. Returns the number of new packets. */
-  async add(events: Event[]): Promise<number> {
+  /** Adds packets whose signature has been verified. Unreadable ones are skipped. Returns the new ones. */
+  async add(events: Event[]): Promise<Entry[]> {
     const present = new Set(await this.db.getAllKeys('packets'));
     const fresh = [...new Map(events.map((e) => [e.id, e])).values()].filter((e) => !present.has(e.id));
-    const rows = (await Promise.all(fresh.map(async (raw): Promise<Row | null> => {
+    const entries = fresh.flatMap((raw) => {
       const batch = this.read(raw);
-      return batch && { id: raw.id, at: raw.created_at, raw, box: await seal(this.box, batch) };
-    }))).filter((r) => r !== null);
+      return batch ? [{ raw, id: raw.id, at: raw.created_at, batch }] : [];
+    });
+    const rows = await Promise.all(entries.map(async ({ raw, id, at, batch }): Promise<Row> => ({ id, at, raw, box: await seal(this.box, batch) })));
     const { store, done } = this.db.transaction('packets', 'readwrite');
     await Promise.all([...rows.map((r) => store.put(r)), done]);
-    return rows.length;
+    return entries.map(({ id, at, batch }) => ({ id, at, batch }));
   }
 
   private read(event: Event): Batch | null {

@@ -270,7 +270,7 @@ function Relays() {
     await updateSettings({ relays: list });
   };
   return (
-    <Card title="Relays" hint="This is where the data of your games waits until you fetch it. If you change the default, enter the same relays in the SDK.">
+    <Card title="Relays" hint="This is where games leave their data. While the manager is open, it arrives right away; otherwise it waits here. If you change the default, enter the same relays in the SDK.">
       <Draft value={settings.relays} onSave={save}>
         {(relays, set) => <Field label="One address per line"><textarea rows={4} className="mono" value={relays.join('\n')} onChange={(e) => set(e.target.value.split('\n'))} spellCheck={false} /></Field>}
       </Draft>
@@ -294,7 +294,7 @@ function Archives() {
     const events = await readArchive(file);
     const added = await store!.add(events);
     await reloadEntries();
-    setImported(`${formatNumber(events.length)} packets read, ${formatNumber(added)} of them new.`);
+    setImported(`${formatNumber(events.length)} packets read, ${formatNumber(added.length)} of them new.`);
   });
   return (
     <Card title="Archive" hint="Relays delete packets after about 100 days. An archive keeps them and proves what a payout was based on. The content stays encrypted.">

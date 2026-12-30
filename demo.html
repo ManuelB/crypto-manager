@@ -27,6 +27,18 @@
         <button class="primary">Play a round</button>
         <p id="log" class="hint" role="status"></p>
       </form>
+      <section class="card">
+        <h2>Public leaderboard</h2>
+        <p class="hint">Everyone on the internet can see this leaderboard. Use a pseudonym, not your real name.</p>
+        <label class="field"><span>Pseudonym</span><input id="pseudonym" maxlength="20" autocomplete="off" /></label>
+        <div class="row">
+          <button type="button" id="publish">Publish the result above</button>
+          <button type="button" id="show">Show leaderboard</button>
+          <button type="button" id="withdraw">Remove my entries</button>
+        </div>
+        <ol id="rows"></ol>
+        <p id="board-state" class="hint" role="status"></p>
+      </section>
     </main>
     <script type="module" src="/src/demo/demo.ts"></script>
   </body>

@@ -48,7 +48,7 @@ describe('Store', () => {
       packet(me, batch({ app: '<b>' }), now),
       packet(me, batch(), now + 9_999), // from the future
     ]);
-    expect(added).toBe(1);
+    expect(added).toEqual([{ id: good.id, at: now, batch: batch() }]);
     expect(await store.entries()).toEqual([{ id: good.id, at: now, batch: batch() }]);
     expect(await store.rawBetween(now, now + 1)).toHaveLength(1);
     expect(await store.rawBetween(now - 9, now)).toHaveLength(0);

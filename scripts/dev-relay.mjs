@@ -4,13 +4,13 @@ import { WebSocketServer } from 'ws';
 import { matchFilters } from 'nostr-tools/filter';
 import { verifyEvent } from 'nostr-tools/pure';
 
-export function startRelay(port = 7447) {
-  const events = new Map();
+export function startRelay(port = 7447, events = new Map()) {
   const server = new WebSocketServer({ port, host: '127.0.0.1' });
   const replaceable = (e) => e.kind >= 30000 && e.kind < 40000;
   const slot = (e) => `${e.kind}:${e.pubkey}:${e.tags.find((t) => t[0] === 'd')?.[1] ?? ''}`;
 
   server.on('connection', (socket) => {
+    socket.subscriptions = new Map();
     const send = (...message) => socket.send(JSON.stringify(message));
     socket.on('message', (data) => {
       const [type, ...rest] = JSON.parse(String(data));
@@ -19,14 +19,21 @@ export function startRelay(port = 7447) {
         if (!verifyEvent(event)) return send('OK', event.id, false, 'invalid: bad signature');
         const key = replaceable(event) ? slot(event) : event.id;
         const old = events.get(key);
-        if (!old || old.created_at <= event.created_at) events.set(key, event);
         send('OK', event.id, true, '');
+        if (old && (old.id === event.id || old.created_at > event.created_at)) return;
+        events.set(key, event);
+        for (const client of server.clients) {
+          client.subscriptions.forEach((filters, id) => { if (matchFilters(filters, event)) client.send(JSON.stringify(['EVENT', id, event])); });
+        }
       } else if (type === 'REQ') {
         const [id, ...filters] = rest;
-        const limit = Math.min(500, ...filters.map((f) => f.limit ?? 500));
-        [...events.values()].filter((e) => matchFilters(filters, e)).sort((a, b) => b.created_at - a.created_at)
-          .slice(0, limit).forEach((e) => send('EVENT', id, e));
+        const newest = [...events.values()].sort((a, b) => b.created_at - a.created_at);
+        const found = filters.flatMap((f) => newest.filter((e) => matchFilters([f], e)).slice(0, Math.min(500, f.limit ?? 500)));
+        new Set(found).forEach((e) => send('EVENT', id, e));
         send('EOSE', id);
+        socket.subscriptions.set(id, filters);
+      } else if (type === 'CLOSE') {
+        socket.subscriptions.delete(rest[0]);
       }
     });
   });

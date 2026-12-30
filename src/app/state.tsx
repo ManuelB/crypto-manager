@@ -1,8 +1,9 @@
+import type { Event } from 'nostr-tools/pure';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { archiveName, createArchive, pinToIpfs } from './data/archive';
-import type { RelayReport } from './data/relays';
+import { follow, type RelayReport } from './data/relays';
 import type { Settings } from './data/settings';
-import { Store, type Entry } from './data/store';
+import { mergeEntries, Store, type Entry } from './data/store';
 import { saveSettings, type Session } from './identity/identity';
 import { monthRange } from './analytics/time';
 import { download } from './download';
@@ -18,6 +19,8 @@ interface AppState {
   adoptSettings(settings: Settings): void;
   store: Store | null;
   entries: Entry[];
+  /** Number of relays that push new data right now */
+  live: number;
   syncing: boolean;
   syncError: string | null;
   relayReports: RelayReport[];
@@ -27,6 +30,10 @@ interface AppState {
   archive(period: string): Promise<string>;
   signOut(): void;
 }
+
+/** New packets are processed together at this interval, so a rush of players does not redraw the page for each one. */
+const COLLECT_MS = 200;
+const CATCH_UP_MS = 1_000;
 
 const Context = createContext<AppState | null>(null);
 
@@ -48,6 +55,7 @@ export function AppProvider({ initial, onSignOut, children }: Props) {
   const current = useRef(settings);
   const [store, setStore] = useState<Store | null>(null);
   const [entries, setEntries] = useState<Entry[]>([]);
+  const [live, setLive] = useState(0);
   const [syncing, setSyncing] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [relayReports, setRelayReports] = useState<RelayReport[]>([]);
@@ -77,7 +85,10 @@ export function AppProvider({ initial, onSignOut, children }: Props) {
   }, [initial.session]);
 
   const reloadEntries = useCallback(async () => {
-    if (store) setEntries(await store.entries());
+    if (!store) return;
+    const stored = await store.entries();
+    // Merged, because live packets may have arrived while reading.
+    setEntries((old) => mergeEntries(old, stored));
   }, [store]);
 
   const running = useRef<Promise<void> | null>(null);
@@ -106,6 +117,43 @@ export function AppProvider({ initial, onSignOut, children }: Props) {
     void reloadEntries().then(() => sync());
   }, [reloadEntries, sync]);
 
+  const { relays } = settings;
+  useEffect(() => {
+    if (!store) return;
+    let waiting: Event[] = [];
+    let collecting: ReturnType<typeof setTimeout> | undefined;
+    let catchingUp: ReturnType<typeof setTimeout> | undefined;
+    const process = async () => {
+      collecting = undefined;
+      const events = waiting;
+      waiting = [];
+      try {
+        const added = await store.add(events);
+        setEntries((old) => mergeEntries(old, added));
+      } catch (error) {
+        setSyncError(messageOf(error));
+      }
+    };
+    const stop = follow(relays, store.filter, {
+      onEvent(event) {
+        waiting.push(event);
+        collecting ??= setTimeout(process, COLLECT_MS);
+      },
+      onStatus: setLive,
+      onConnected() {
+        clearTimeout(catchingUp);
+        // A sync that is already running may have read this relay before it was ready.
+        catchingUp = setTimeout(() => void Promise.resolve(running.current).then(() => sync()), CATCH_UP_MS);
+      },
+    });
+    return () => {
+      stop();
+      clearTimeout(collecting);
+      clearTimeout(catchingUp);
+      setLive(0);
+    };
+  }, [store, relays, sync]);
+
   const archive = useCallback(async (period: string) => {
     if (!store) throw new Error('The storage is not ready yet.');
     const { from, to } = monthRange(period);
@@ -120,9 +168,9 @@ export function AppProvider({ initial, onSignOut, children }: Props) {
   }, [store, updateSettings]);
 
   const value = useMemo<AppState>(() => ({
-    session, setSession, settings, updateSettings, adoptSettings, store, entries, syncing, syncError, relayReports, sync, reloadEntries,
+    session, setSession, settings, updateSettings, adoptSettings, store, entries, live, syncing, syncError, relayReports, sync, reloadEntries,
     archive, signOut: onSignOut,
-  }), [session, settings, updateSettings, adoptSettings, store, entries, syncing, syncError, relayReports, sync, reloadEntries, archive, onSignOut]);
+  }), [session, settings, updateSettings, adoptSettings, store, entries, live, syncing, syncError, relayReports, sync, reloadEntries, archive, onSignOut]);
 
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

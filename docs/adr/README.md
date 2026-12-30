@@ -12,5 +12,6 @@ Each record answers four questions: what had to be decided, which options there 
 | [0006](0006-contests-and-cheating.md) | The admin confirms the winners, the contract holds the money | accepted |
 | [0007](0007-donations.md) | Organizations claim donations with a certificate the contract checks itself | accepted |
 | [0008](0008-hosting.md) | The app is published on GitHub Pages | accepted |
+| [0009](0009-public-leaderboard.md) | Public leaderboards consist of Nostr events signed by the players | accepted |
 
 Records are not edited once accepted; a new record replaces an old one.

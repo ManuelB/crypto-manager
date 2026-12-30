@@ -29,7 +29,7 @@ export function App() {
 }
 
 function Shell() {
-  const { settings, syncing, syncError, sync, signOut } = useApp();
+  const { settings, live, syncing, syncError, sync, signOut } = useApp();
   const id = useRoute();
   const { view: View } = VIEWS[id];
   useEffect(() => { document.title = `${VIEWS[id].title} · Crypto Manager`; }, [id]);
@@ -42,6 +42,7 @@ function Shell() {
         ))}
         <div className="nav-foot">
           <span className={`chip ${NETWORKS[settings.network].test ? '' : 'live'}`}>{NETWORKS[settings.network].name}</span>
+          <span className="connection" data-live={live > 0} role="status" title={`Connected to ${live} of ${settings.relays.length} relays`}>{live > 0 ? 'Live' : 'Connecting …'}</span>
           <button type="button" className="small" disabled={syncing} onClick={() => sync()}>{syncing ? 'Loading …' : 'Fetch new data'}</button>
           <button type="button" className="small" onClick={signOut}>Sign out</button>
         </div>

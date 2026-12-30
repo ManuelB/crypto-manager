@@ -154,7 +154,7 @@ async function run() {
   // ---------- Contests, affiliates, archive ----------
   async function games() {
     // ---------- Games send data ----------
-    async function play({ nickname, points, address = '' }) {
+    async function play({ nickname, points, address = '', watch }) {
       const player = await browser.newContext();
       const game = await player.newPage();
       const sockets = [];
@@ -170,14 +170,43 @@ async function run() {
       await game.getByRole('button', { name: 'Play a round' }).click();
       await game.waitForFunction(() => localStorage.length > 0 && !Object.keys(localStorage).some((k) => k.endsWith(':outbox')));
       assert.equal(relay.events.size, before + 1);
+      const sent = Date.now();
+      if (watch) await watch();
+      if (watch) step(`The result appeared by itself after ${Date.now() - sent} ms`);
       await game.getByLabel('Allow statistics').uncheck();
       assert.equal(await game.evaluate(() => localStorage.length), 0, 'nothing may be left after withdrawing consent');
       await player.close();
     }
-    await play({ nickname: 'Mia', points: 14_000, address: MIA });
+    await go('Leaderboard');
+    await page.getByText('Live', { exact: true }).waitFor();
+    await play({ nickname: 'Mia', points: 14_000, address: MIA, watch: () => page.getByRole('cell', { name: 'Mia', exact: true }).first().waitFor({ timeout: 3000 }) });
+    // ---------- Public leaderboard ----------
+    const player = await browser.newContext();
+    const [game, visitor] = await Promise.all([1, 2].map(() => player.newPage()));
+    await Promise.all([game, visitor].map((p) => p.goto(`${APP}/demo.html?key=${npub}&app=space-runner&board=arcade`)));
+    await visitor.getByRole('button', { name: 'Show leaderboard' }).click();
+    await visitor.getByText('No entries this month').waitFor();
+    for (const [name, points] of [['Turbo Turtle', 9_000], ['Rude Name', 12_000]]) {
+      await game.getByLabel('Points').fill(String(points));
+      await game.getByLabel('Pseudonym').fill(name);
+      await game.getByRole('button', { name: 'Publish' }).click();
+      await visitor.getByText(`${name}: ${points.toLocaleString('en-GB')} points`).waitFor({ timeout: 3000 });
+    }
+    const row = (name) => card('Public leaderboard').getByRole('row').filter({ hasText: name });
+    await row('Rude Name').getByRole('button', { name: 'Hide' }).click();
+    await visitor.getByText('Rude Name').waitFor({ state: 'detached', timeout: 3000 });
+    await row('Rude Name').getByRole('button', { name: 'Show again' }).waitFor();
+    await shot('02-public-leaderboard');
+    await game.getByRole('button', { name: 'Remove my entries' }).click();
+    await visitor.getByText('Turbo Turtle').waitFor({ state: 'detached', timeout: 3000 });
+    await row('Turbo Turtle').waitFor({ state: 'detached', timeout: 3000 });
+    await player.close();
+    step('Public leaderboard: published live, hidden by the owner, withdrawn by the player');
+
     await play({ nickname: 'Leo', points: 13_000 });
     await play({ nickname: 'Cheater', points: 999_999 });
-    const raw = JSON.stringify([...relay.events.values()]);
+    // Everything but the public leaderboard (its entries, the hidden list and withdrawals)
+    const raw = JSON.stringify([...relay.events.values()].filter((e) => ![30711, 30712, 5].includes(e.kind)));
     for (const secret of ['Mia', 'space-runner', MIA, words[0] + ' ' + words[1]]) assert(!raw.includes(secret), `${secret} is readable on the relay`);
     step('Three players have sent data through the SDK, only after consent and only encrypted');
 
