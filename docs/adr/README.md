@@ -11,5 +11,6 @@ Each record answers four questions: what had to be decided, which options there 
 | [0005](0005-visualization.md) | Charts are drawn with Vega-Lite | accepted |
 | [0006](0006-contests-and-cheating.md) | The admin confirms the winners, the contract holds the money | accepted |
 | [0007](0007-donations.md) | Organizations claim donations with a certificate the contract checks itself | accepted |
+| [0008](0008-hosting.md) | The app is published on GitHub Pages | accepted |
 
 Records are not edited once accepted; a new record replaces an old one.

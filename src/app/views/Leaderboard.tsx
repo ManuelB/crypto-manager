@@ -3,7 +3,7 @@ import { leaderboard } from '../analytics/reports';
 import { formatTime, monthOf, monthRange } from '../analytics/time';
 import { useApp } from '../state';
 import { Card, Empty, Field, formatNumber, Page } from '../ui/basics';
-import { Address, AppPicker, MonthPicker } from '../ui/parts';
+import { Address, AppPicker, MonthPicker, NoGames } from '../ui/parts';
 
 const TOP = 100;
 
@@ -19,6 +19,7 @@ export function Leaderboard() {
     [entries, month, app, board],
   );
 
+  if (settings.apps.length === 0) return <Page title="Leaderboard"><Card><NoGames /></Card></Page>;
   return (
     <Page title="Leaderboard" lead="The best result of each player in the selected month." actions={
       <>

@@ -1,4 +1,5 @@
-// Fills a relay with made-up data, so there is something to see during development.
+// Fills a relay with made-up data, so there is something to see during development. The data belongs to two games
+// with the IDs "space-runner" (board "arcade") and "word-quiz" (board "classic"). Add them in the settings to see it.
 // Usage: node scripts/seed.mjs <npub> [ws://localhost:7447]
 import { pathToFileURL } from 'node:url';
 import { decode } from 'nostr-tools/nip19';
@@ -25,7 +26,7 @@ export function samplePackets(recipient, now = Math.floor(Date.now() / 1000), da
   const next = random(42);
   const packets = [];
   for (let day = days; day >= 0; day--) {
-    for (const [app, board, base, max] of [['body-move-ninja', 'arcade', 6, 4200], ['liberty-ski', 'sport', 4, 990]]) {
+    for (const [app, board, base, max] of [['space-runner', 'arcade', 6, 4200], ['word-quiz', 'classic', 4, 990]]) {
       const visits = Math.round(base + next() * 6 + (days - day) * 0.25);
       for (let i = 0; i < visits; i++) {
         const at = Math.min(now - 60, now - day * DAY - Math.floor(next() * DAY * 0.5));

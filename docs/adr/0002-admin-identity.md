@@ -31,7 +31,7 @@ The admin needs an identity that does three things: sign in, open encrypted data
 
 - Nothing to remember, nothing to install, and phishing sites get nothing: a passkey only works on the address it was created for.
 - For the same reason **the app is tied to its address**. After moving to another domain, sign in with the recovery words and create a new passkey. Choose the final address before real money is involved.
-- The address should not be shared with other pages. `manuelb.github.io` also hosts the games, and every script there could ask for this passkey. The manager needs a domain or subdomain of its own.
+- The address should not be shared with other pages, because every script there could ask for this passkey. See [0008](0008-hosting.md).
 - Whoever has the twelve words has data and money. They belong on paper.
 - Losing all passkeys and the words means losing everything. Nobody can reset it.
 - There is one admin. Several people would have to share the inbox key, for which there is no user interface yet.

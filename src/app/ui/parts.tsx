@@ -2,7 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { useApp } from '../state';
 import { networkOf } from '../chain/networks';
 import { formatMonth, monthOf, shiftMonth } from '../analytics/time';
-import { Field, Notice, Problem, shortAddress } from './basics';
+import { Empty, Field, Notice, Problem, shortAddress } from './basics';
 import { useAction } from './hooks';
 
 export function MonthPicker({ value, onChange, upcoming }: { value: string; onChange(month: string): void; upcoming?: boolean }) {
@@ -16,6 +16,8 @@ export function MonthPicker({ value, onChange, upcoming }: { value: string; onCh
     </Field>
   );
 }
+
+export const NoGames = () => <Empty>Add your first game in the <a href="#settings">settings</a>.</Empty>;
 
 export function AppPicker({ value, onChange, all }: { value: string; onChange(app: string): void; all?: string }) {
   const { settings } = useApp();

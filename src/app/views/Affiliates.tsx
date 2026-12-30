@@ -8,7 +8,7 @@ import { useApp, useFreshData } from '../state';
 import { Chart } from '../ui/Chart';
 import { useLoad } from '../ui/hooks';
 import { addressProblem, Card, CopyButton, Empty, Field, formatEuro, formatNumber, Notice, Page, Problem, shortAddress } from '../ui/basics';
-import { Address, MonthPicker, PayDialog } from '../ui/parts';
+import { Address, MonthPicker, NoGames, PayDialog } from '../ui/parts';
 import { ranking } from '../ui/specs';
 
 const MAX_BATCH = 100;
@@ -100,6 +100,7 @@ function LinkBuilder() {
         <input className="mono address" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="0x…" spellCheck={false} />
       </Field>
       {address && problem && <p className="hint">{problem}</p>}
+      {!problem && settings.apps.length === 0 && <NoGames />}
       {!problem && settings.apps.map((app) => {
         const link = new URL(app.url);
         link.searchParams.set('ref', address.trim());

@@ -27,29 +27,34 @@ export function SettingsView() {
 
 function Sdk() {
   const { session, settings } = useApp();
-  const [app, setApp] = useState(settings.apps[0]?.id ?? 'my-game');
+  const [chosen, setChosen] = useState('');
+  const app = settings.apps.find((a) => a.id === chosen) ?? settings.apps[0];
   const snippet = `<script src="tracker.js"></script>
 <script>
   const tracker = CryptoManager.createTracker({
-    app: '${app}',
+    app: '${app?.id}',
     adminKey: '${session.npub}',
   });
   tracker.consent(true); // only after a grown-up has said yes
   tracker.track('game_start');
-  tracker.score({ board: '${settings.apps.find((a) => a.id === app)?.boards[0]?.id ?? 'default'}', points: 1200, seconds: 95, nickname: 'Mia' });
+  tracker.score({ board: '${app?.boards[0]?.id ?? 'default'}', points: 1200, seconds: 95, nickname: 'Mia' });
 </script>`;
   return (
     <Card title="Add tracking" hint="This public key goes into the game. Games can use it to leave data for you, but nobody except you can read it.">
       <div className="copy-row"><code>{session.npub}</code><CopyButton text={session.npub} /></div>
-      <Field label="Example for">
-        <select value={app} onChange={(e) => setApp(e.target.value)}>{settings.apps.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
-      </Field>
-      <pre>{snippet}</pre>
-      <div className="row">
-        <CopyButton text={snippet} label="Copy example" />
-        <a href="./sdk/tracker.js" download>Download tracker.js</a>
-        <a href={`./demo.html?key=${session.npub}&app=${app}`} target="_blank" rel="noreferrer">Open test game</a>
-      </div>
+      {!app ? <Notice>Add a game below. You will then find the code for it here.</Notice> : (
+        <>
+          <Field label="Example for">
+            <select value={app.id} onChange={(e) => setChosen(e.target.value)}>{settings.apps.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
+          </Field>
+          <pre>{snippet}</pre>
+          <div className="row">
+            <CopyButton text={snippet} label="Copy example" />
+            <a href="./sdk/tracker.js" download>Download tracker.js</a>
+            <a href={`./demo.html?key=${session.npub}&app=${app.id}&board=${app.boards[0]?.id ?? 'default'}`} target="_blank" rel="noreferrer">Open test game</a>
+          </div>
+        </>
+      )}
     </Card>
   );
 }
@@ -113,7 +118,7 @@ function Apps() {
                   </div>
                 </fieldset>
               ))}
-              <button type="button" className="small" onClick={() => set([...apps, { id: '', name: '', url: 'https://', boards: [] }])}>Add a game</button>
+              <button type="button" className="small" onClick={() => set([...apps, { id: '', name: '', url: 'https://', boards: [{ id: 'default', name: 'Default', maxPoints: 1000, minSeconds: 10 }] }])}>Add a game</button>
             </>
           );
         }}
@@ -176,7 +181,7 @@ function Wallet() {
       )}
       {missing.data && missing.data.length > 0 && (
         <>
-          <p>{missing.data.length} of the app’s smart contracts do not exist on {network.name} yet. Each is created when you first need it, or now.</p>
+          <p>Not all smart contracts of the app exist on {network.name} yet. Each is created when you first need it, or now.</p>
           <Problem text={deploy.error} />
           <button type="button" disabled={deploy.busy || !wallet.data?.canSign} onClick={() => deploy.run()}>{deploy.busy ? 'Creating …' : 'Create smart contracts'}</button>
         </>
@@ -190,6 +195,7 @@ function Wallet() {
               </select>
             </Field>
             {!NETWORKS[draft.network].test && <Notice kind="warning">This is real money. Nobody independent has audited the contracts yet. Keep only as much in the wallet as you need right now.</Notice>}
+            {!NETWORKS[draft.network].test && location.hostname.endsWith('.github.io') && <Notice kind="warning">Every page on {location.hostname} could ask for your passkey, not just this one. Move the app to a domain of its own before you use real money.</Notice>}
             <details>
               <summary>Custom endpoints</summary>
               <Field label="RPC address"><input type="url" placeholder={NETWORKS[draft.network].rpcUrl} value={draft.rpcUrl} onChange={(e) => set({ ...draft, rpcUrl: e.target.value })} /></Field>

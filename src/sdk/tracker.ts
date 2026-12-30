@@ -15,7 +15,7 @@ const FIRST_ACTIVE_REPORT_S = 30;
 const NEXT_ACTIVE_REPORT_S = 300;
 
 export interface TrackerOptions {
-  /** ID of the game, e.g. "liberty-ski" */
+  /** ID of the game, e.g. "my-game" */
   app: string;
   /** Public key from Crypto Manager (npub…). Only its owner can read the data. */
   adminKey: string;

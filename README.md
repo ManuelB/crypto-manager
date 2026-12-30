@@ -1,5 +1,7 @@
 # Crypto Manager
 
+**Open the app: https://manuelb.github.io/crypto-manager/**
+
 Statistics, leaderboards, an affiliate program, contests and donations for browser games. There is no server and no account: a passkey signs you in, opens your encrypted data and confirms payments.
 
 | Area | What it does |
@@ -22,7 +24,7 @@ npm install
 npm run dev        # http://localhost:5180
 ```
 
-Choose "Set up", write down the recovery words, and open the test game from the settings to send the first data.
+Choose "Set up" and write down the recovery words. Then add a game in the settings and open the test game there to send the first data.
 
 To work without the internet services, start a relay and a copy of the chain in two more terminals:
 
@@ -34,7 +36,7 @@ VITE_RELAYS=ws://localhost:7447 npm run dev
 node scripts/seed.mjs <your npub>                  # made-up data
 ```
 
-Then enter `http://localhost:8545` as the RPC and bundler address in the settings.
+Then enter `http://localhost:8545` as the RPC and bundler address in the settings. To see the made-up data, add two games with the IDs `space-runner` (board `arcade`) and `word-quiz` (board `classic`).
 
 ## Commands
 
@@ -46,16 +48,14 @@ Then enter `http://localhost:8545` as the RPC and bundler address in the setting
 | `npm run test:e2e` | Plays through everything in Chrome. Needs Google Chrome, OpenSSL and internet access |
 | `npm run contracts` | Compiles the contracts and updates `src/app/chain/generated.ts` |
 
-## Going live
+## Publishing
 
-1. **Choose the address first.** The passkey only works on the domain it was created on. Use a domain or subdomain of its own, not `manuelb.github.io`: scripts of the games there could ask for the same passkey.
-2. Upload `dist/`. It consists of static files.
-3. Set up the app, and add a second passkey on another device.
-4. Try everything on the test network. Free test money: [EURC](https://faucet.circle.com), and ETH from a Base Sepolia faucet.
-5. Switch to "Base (real money)" in the settings. Send a little ETH for fees and the EURC you need right now to the wallet.
+Every push to `main` runs the unit tests and publishes the app on GitHub Pages ([workflow](.github/workflows/pages.yml)). To run your own copy, fork the repository and set "Source" to "GitHub Actions" under Settings, Pages. `dist/` consists of static files and also works on any other web server.
 
 ## Before real money is involved
 
+- **Use a domain of its own.** A passkey only works on the domain it was created on, and every page on that domain can ask for it. All projects of an account share `<account>.github.io` ([details](docs/adr/0008-hosting.md)).
+- Add a second passkey on another device, and try everything on the test network first. Free test money: [EURC](https://faucet.circle.com), and ETH from a Base Sepolia faucet.
 - Have the contracts audited, above all `X509.sol`, which decides who gets donations.
 - Scores and visits can be forged. Look at the results before you confirm winners.
 - Clarify the legal side: consent for data of children, rules and taxes for contests, collecting donations in someone else's name.

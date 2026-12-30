@@ -5,7 +5,7 @@
 
 ## Context
 
-Games such as Body Move Ninja and LibertySki run as static pages without a server. Their players' browsers have to deposit small pieces of tracking data somewhere, and the admin has to find them there later, also only with a browser. The game may contain a public key, but no secret: anything in the page can be read by everyone.
+Browser games often run as static pages without a server. Their players' browsers have to deposit small pieces of tracking data somewhere, and the admin has to find them there later, also only with a browser. The game may contain a public key, but no secret: anything in the page can be read by everyone.
 
 So there are two different jobs:
 

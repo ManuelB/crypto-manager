@@ -67,26 +67,7 @@ export interface Settings {
 export const defaultSettings = (wallet: WalletInfo | null): Settings => ({
   v: 1,
   wallet,
-  apps: [
-    {
-      id: 'body-move-ninja',
-      name: 'Body Move Ninja',
-      url: 'https://manuelb.github.io/body-move-ninja/',
-      boards: [
-        { id: 'arcade', name: 'Arcade', maxPoints: 15_000, minSeconds: 60 },
-        { id: 'survival', name: 'Survival', maxPoints: 50_000, minSeconds: 10 },
-      ],
-    },
-    {
-      id: 'liberty-ski',
-      name: 'LibertySki',
-      url: 'https://manuelb.github.io/LibertySki/',
-      boards: [
-        { id: 'sport', name: 'Sport', maxPoints: 1_000, minSeconds: 20 },
-        { id: 'easy', name: 'Easy', maxPoints: 1_000, minSeconds: 20 },
-      ],
-    },
-  ],
+  apps: [],
   relays: [...DEFAULT_RELAYS],
   affiliate: { rate: 0.05, monthlyCap: 50, minActiveSeconds: 30 },
   network: 'baseSepolia',

@@ -5,7 +5,7 @@
 
 ## Context
 
-At the end of a month a smart contract pays whoever sent the most traffic (100 €) or scored the most points in Body Move Ninja (10 €). Scores and visits come from other people's browsers. A contract cannot see them, and nobody can prove that a score was really played: whoever knows the public key from the game can send any packet.
+At the end of a month a smart contract pays whoever sent the most traffic (100 €) or scored the most points in a game (10 €). Scores and visits come from other people's browsers. A contract cannot see them, and nobody can prove that a score was really played: whoever knows the public key from the game can send any packet.
 
 ## Options
 

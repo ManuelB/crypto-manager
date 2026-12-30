@@ -5,7 +5,7 @@ const input = (id: string) => document.getElementById(id) as HTMLInputElement;
 const log = (text: string) => { document.getElementById('log')!.textContent = text; };
 const query = new URLSearchParams(location.search);
 input('key').value = query.get('key') ?? '';
-input('app').value = query.get('app') ?? 'body-move-ninja';
+input('app').value = query.get('app') ?? 'my-game';
 if (query.get('board')) input('board').value = query.get('board')!;
 
 let tracker: Tracker | null = null;

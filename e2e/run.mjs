@@ -129,7 +129,19 @@ async function run() {
   assert.equal([...relay.events.values()].filter((e) => e.kind === 30078).length, 2);
   step('Identity set up with a passkey, keyring and settings are on the relay');
 
+  await go('Leaderboard');
+  await page.getByText('Add your first game').waitFor();
   await go('Settings');
+  const gameList = card('Games');
+  for (const [i, [name, id, board, most, shortest]] of [['Space Runner', 'space-runner', 'arcade', 15_000, 60], ['Word Quiz', 'word-quiz', 'classic', 1_000, 20]].entries()) {
+    await gameList.getByRole('button', { name: 'Add a game' }).click();
+    const game = gameList.locator('fieldset').nth(i);
+    for (const [label, value] of [['Name', name], ['ID in the SDK', id], ['Address', `https://example.org/${id}/`], ['Board', board], ['ID', board], ['Highest possible score', most], ['Shortest round in s', shortest]]) {
+      await game.getByLabel(label, { exact: true }).fill(String(value));
+    }
+  }
+  await gameList.getByRole('button', { name: 'Save' }).click();
+  await card('Add tracking').getByText("app: 'space-runner'").waitFor();
   const npub = await card('Add tracking').locator('code').first().textContent();
   const recipient = decode(npub).data;
   await page.getByText('Custom endpoints').click();
@@ -148,7 +160,7 @@ async function run() {
       const sockets = [];
       game.on('websocket', (s) => sockets.push(s.url()));
       game.on('pageerror', (e) => problems.push(e.message));
-      await game.goto(`${APP}/demo.html?key=${npub}&app=body-move-ninja&ref=${AFFILIATE}`);
+      await game.goto(`${APP}/demo.html?key=${npub}&app=space-runner&board=arcade&ref=${AFFILIATE}`);
       for (const [label, value] of [['Points', points], ['Nickname', nickname], ['Base address', address]]) await game.getByLabel(label).fill(String(value));
       await game.getByRole('button', { name: 'Play a round' }).click();
       await game.getByText('without permission').waitFor();
@@ -166,11 +178,11 @@ async function run() {
     await play({ nickname: 'Leo', points: 13_000 });
     await play({ nickname: 'Cheater', points: 999_999 });
     const raw = JSON.stringify([...relay.events.values()]);
-    for (const secret of ['Mia', 'body-move-ninja', MIA, words[0] + ' ' + words[1]]) assert(!raw.includes(secret), `${secret} is readable on the relay`);
+    for (const secret of ['Mia', 'space-runner', MIA, words[0] + ' ' + words[1]]) assert(!raw.includes(secret), `${secret} is readable on the relay`);
     step('Three players have sent data through the SDK, only after consent and only encrypted');
 
     const now = Math.floor(Date.now() / 1000);
-    const referred = (n) => packet(recipient, now - 5 - n, { v: 1, app: 'liberty-ski', s: `ref-session-${n}`, p: `ref-player-${n}`, ref: AFFILIATE,
+    const referred = (n) => packet(recipient, now - 5 - n, { v: 1, app: 'word-quiz', s: `ref-session-${n}`, p: `ref-player-${n}`, ref: AFFILIATE,
       ev: [{ n: 'active', t: now - 9, d: { seconds: 45 } }, { n: 'game_start', t: now - 9, d: {} }] });
     await send(RELAY, [...samplePackets(recipient, now), ...Array.from({ length: 60 }, (_, n) => referred(n))]);
     await go('Leaderboard');
@@ -239,8 +251,8 @@ async function run() {
       await pay('Pay out with passkey');
       await (await download).saveAs(`${OUT}archive.jsonl.gz`);
     };
-    await page.locator('.card h2', { hasText: 'Body Move Ninja' }).waitFor();
-    const [traffic, score] = await page.locator('.card h2').evaluateAll((h) => ['Most traffic', 'Body Move Ninja'].map((t) => h.find((x) => x.textContent.startsWith(t)).textContent));
+    await page.locator('.card h2', { hasText: 'Space Runner' }).waitFor();
+    const [traffic, score] = await page.locator('.card h2').evaluateAll((h) => ['Most traffic', 'Space Runner'].map((t) => h.find((x) => x.textContent.startsWith(t)).textContent));
     await settle(score, async (d) => {
       await d.getByRole('button', { name: 'Pay out with passkey' }).click();
       await d.getByText('Leo has not given a Base address').waitFor();

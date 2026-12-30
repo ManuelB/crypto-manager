@@ -7,7 +7,7 @@ import { cleanBatch, cleanText } from '../src/shared/protocol';
 import { ANNA, packet, testSession } from './helpers';
 
 const now = Math.floor(Date.now() / 1000);
-const batch = (more = {}) => ({ v: 1, app: 'liberty-ski', s: 'session-1', p: 'player-1', ev: [{ n: 'game_start', t: now, d: {} }], ...more });
+const batch = (more = {}) => ({ v: 1, app: 'word-quiz', s: 'session-1', p: 'player-1', ev: [{ n: 'game_start', t: now, d: {} }], ...more });
 
 describe('Checking foreign data', () => {
   it('lets only known fields in the right form pass', () => {
@@ -19,7 +19,7 @@ describe('Checking foreign data', () => {
       ],
     });
     expect(clean).toEqual({
-      v: 1, app: 'liberty-ski', s: 'session-1', p: 'player-1', ref: ANNA,
+      v: 1, app: 'word-quiz', s: 'session-1', p: 'player-1', ref: ANNA,
       ev: [{ n: 'score', t: now, d: { points: 5, nickname: 'Mia', long: 'x'.repeat(64) } }],
     });
   });

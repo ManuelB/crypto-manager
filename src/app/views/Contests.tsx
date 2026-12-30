@@ -11,7 +11,7 @@ import { useApp, useFreshData } from '../state';
 import type { Address as WalletAddress } from 'viem';
 import { useLoad } from '../ui/hooks';
 import { addressProblem, Card, Empty, Field, formatEuro, formatNumber, Notice, Page, Problem, shortAddress } from '../ui/basics';
-import { Address, AppPicker, MonthPicker, PayDialog } from '../ui/parts';
+import { Address, AppPicker, MonthPicker, NoGames, PayDialog } from '../ui/parts';
 
 const now = () => Date.now() / 1000;
 const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
@@ -178,6 +178,7 @@ function CreateDialog({ onClose }: { onClose(done: boolean): void }) {
           <option value="traffic">Whoever sends the most visitors</option>
         </select>
       </Field>
+      {settings.apps.length === 0 && kind === 'score' && <NoGames />}
       <div className="row">
         <AppPicker value={appId} onChange={setApp} {...(kind === 'traffic' ? { all: 'All games' } : {})} />
         {kind === 'score' && (
