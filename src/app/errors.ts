@@ -10,6 +10,7 @@ const REVERTS: [RegExp, string][] = [
   [/ClaimPeriodOver/, 'The time to claim is over.'],
   [/ClaimPeriodRunning/, 'The organization can still claim the money.'],
   [/UnknownCampaign/, 'This campaign does not exist.'],
+  [/returned no data \("0x"\)/, 'Not found. The smart contract does not exist on this network yet.'],
 ];
 
 /** Short, readable error message. viem would show several paragraphs of technical details. */
