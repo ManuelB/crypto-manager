@@ -1,4 +1,5 @@
 import type { Event } from 'nostr-tools/pure';
+import { looksGenerated, playerId, playerName } from './player';
 import { cleanText, isAppId } from './protocol';
 
 /**
@@ -25,12 +26,13 @@ export interface Limits {
 }
 
 export interface PublicScore {
-  /** Public key that belongs to this pseudonym in this browser */
+  /** Public key of the player */
   player: string;
   app: string;
   board: string;
   /** Month such as "2027-01", or whatever the game uses instead */
   period: string;
+  /** Pseudonym, or the generated name of players without one */
   name: string;
   points: number;
   seconds: number;
@@ -64,9 +66,10 @@ export function parseScore(event: Event): PublicScore | null {
   try {
     const { name, points, seconds, details } = JSON.parse(event.content);
     const clean = cleanName(name);
-    if (!clean || !Number.isSafeInteger(points) || points < 0 || !Number.isFinite(seconds) || seconds < 0) return null;
+    if (!Number.isSafeInteger(points) || points < 0 || !Number.isFinite(seconds) || seconds < 0) return null;
     return {
-      player: event.pubkey, app: slot[1]!, board: slot[2]!, period: slot[3]!, name: clean, points, seconds, at: event.created_at,
+      player: event.pubkey, app: slot[1]!, board: slot[2]!, period: slot[3]!, points, seconds, at: event.created_at,
+      name: clean && !looksGenerated(clean) ? clean : playerName(playerId(event.pubkey)),
       details: Object.fromEntries(Object.entries(details ?? {}).filter((d): d is [string, number] => Number.isFinite(d[1])).slice(0, 8)),
     };
   } catch {

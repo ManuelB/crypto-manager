@@ -4,8 +4,11 @@ import { WebSocketServer } from 'ws';
 import { matchFilters } from 'nostr-tools/filter';
 import { verifyEvent } from 'nostr-tools/pure';
 
+/** `limit`: 'connect' answers connections with 429, 'events' refuses events in words. Both can be changed at any time. */
 export function startRelay(port = 7447, events = new Map()) {
-  const server = new WebSocketServer({ port, host: '127.0.0.1' });
+  const state = { limit: '', connections: 0 };
+  const verifyClient = (_, done) => { state.connections++; done(state.limit !== 'connect', 429, 'Too Many Requests'); };
+  const server = new WebSocketServer({ port, host: '127.0.0.1', verifyClient });
   const replaceable = (e) => e.kind >= 30000 && e.kind < 40000;
   const slot = (e) => `${e.kind}:${e.pubkey}:${e.tags.find((t) => t[0] === 'd')?.[1] ?? ''}`;
 
@@ -16,6 +19,7 @@ export function startRelay(port = 7447, events = new Map()) {
       const [type, ...rest] = JSON.parse(String(data));
       if (type === 'EVENT') {
         const [event] = rest;
+        if (state.limit === 'events') return send('OK', event.id, false, 'rate-limited: slow down');
         if (!verifyEvent(event)) return send('OK', event.id, false, 'invalid: bad signature');
         const key = replaceable(event) ? slot(event) : event.id;
         const old = events.get(key);
@@ -37,7 +41,7 @@ export function startRelay(port = 7447, events = new Map()) {
       }
     });
   });
-  return { events, close: () => new Promise((done) => { server.clients.forEach((c) => c.terminate()); server.close(done); }) };
+  return { events, state, close: () => new Promise((done) => { server.clients.forEach((c) => c.terminate()); server.close(done); }) };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {

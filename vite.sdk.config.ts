@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 
-const PARTS = ['nostr-tools', '@scure/base', '@noble/ciphers', '@noble/curves', 'nostr-tools/node_modules/@noble/hashes'];
+const PARTS = ['nostr-tools', '@scure/base', '@noble/ciphers', '@noble/curves', '@noble/hashes'];
 const BANNER = '/*! Crypto Manager SDK, https://github.com/ManuelB/crypto-manager. Contains nostr-tools (Unlicense) and noble and scure cryptography (MIT, Paul Miller), see LICENSES.txt */';
 
 /** Builds the SDK for games: tracker.js for <script>, tracker.mjs for bundlers. */

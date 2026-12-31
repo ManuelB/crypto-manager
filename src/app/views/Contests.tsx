@@ -79,7 +79,7 @@ interface Candidate {
 }
 
 function useCandidates({ rules }: Contest): Candidate[] {
-  const { entries, settings, games } = useApp();
+  const { entries, settings, games, nameOf } = useApp();
   return useMemo(() => {
     const range = monthRange(rules.period);
     if (rules.kind === 'traffic') {
@@ -88,9 +88,9 @@ function useCandidates({ rules }: Contest): Candidate[] {
     }
     const board = games.find((a) => a.id === rules.app)?.boards.find((b) => b.id === rules.board);
     if (!rules.app || !board) return [];
-    return leaderboard(entries, range, rules.app, board).standings
+    return leaderboard(entries, range, rules.app, board, nameOf).standings
       .map((s) => ({ key: s.player, name: s.nickname, result: `${formatNumber(s.points)} points`, wallet: s.wallet ?? '' }));
-  }, [entries, settings.affiliate, games, rules]);
+  }, [entries, settings.affiliate, games, rules, nameOf]);
 }
 
 function Standings({ contest }: { contest: Contest }) {

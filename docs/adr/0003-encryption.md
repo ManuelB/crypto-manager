@@ -1,6 +1,6 @@
 # 0003: Encryption of the data
 
-- Status: accepted
+- Status: accepted, extended by [0011](0011-player-keys.md)
 - Date: 2026-12-30
 
 ## Context

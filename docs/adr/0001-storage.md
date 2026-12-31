@@ -1,6 +1,6 @@
 # 0001: Browser-reachable storage
 
-- Status: accepted
+- Status: accepted, extended by [0012](0012-relay-failover.md)
 - Date: 2026-12-30
 
 ## Context

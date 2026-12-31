@@ -35,10 +35,10 @@ export function PublicLeaderboard({ app, board, month }: { app: string; board: B
   }, [scores, app, board, month]);
 
   return (
-    <Card title="Public leaderboard" hint="Players publish these results themselves, under a pseudonym. Everyone can see them. Hide entries with unsuitable names; they disappear from the game at once.">
+    <Card title="Public leaderboard" hint="The games publish these results, under a pseudonym or as &quot;Player&quot; and five characters. Everyone can see them. Hide entries with unsuitable names; they disappear from the game at once.">
       {shown.length === 0 ? <Empty>{ready ? 'Nobody has published a result this month.' : 'Loading …'}</Empty> : (
         <table>
-          <thead><tr><th>Pseudonym</th><th className="num">Points</th><th className="num">Length</th><th>Period</th><th>Achieved</th><th /></tr></thead>
+          <thead><tr><th>Player</th><th className="num">Points</th><th className="num">Length</th><th>Period</th><th>Achieved</th><th /></tr></thead>
           <tbody>
             {shown.slice(0, TOP).map((s) => {
               const hidden = isHidden(s.player);

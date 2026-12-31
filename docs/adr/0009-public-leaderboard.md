@@ -1,6 +1,6 @@
 # 0009: Public leaderboard
 
-- Status: accepted
+- Status: accepted, partly replaced by [0011](0011-player-keys.md): one key per player instead of one per pseudonym, and also for the statistics
 - Date: 2026-12-30
 
 ## Context

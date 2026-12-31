@@ -1,12 +1,10 @@
-import { encrypt, getConversationKey } from 'nostr-tools/nip44';
-import { finalizeEvent, generateSecretKey } from 'nostr-tools/pure';
-import {
-  cleanBatch, cleanEvent, DEFAULT_RELAYS, isAppId, isWalletAddress, RETENTION_DAYS, TRACK_KIND,
-  type Batch, type TrackEvent, type Value,
-} from '../shared/protocol';
+import { generateSecretKey } from 'nostr-tools/pure';
+import { createSender, sealPacket } from '../shared/packet';
+import { cleanBatch, cleanEvent, DEFAULT_RELAYS, isAppId, isWalletAddress, type TrackEvent, type Value } from '../shared/protocol';
 import { device } from './device';
 import { publicKeyOf } from './key';
 import { Outbox } from './outbox';
+import { Players } from './players';
 import { forget, recall, remember } from './storage';
 
 const DAY_S = 86_400;
@@ -41,7 +39,9 @@ export interface Score {
 export interface Tracker {
   /**
    * Has to be called on every start, as soon as the answer is known. Before that, and after `false`, nothing is
-   * stored and nothing is sent; `false` also deletes everything the SDK has stored in this browser.
+   * stored and nothing is sent. The first `true` creates the key pair of the player. `false` deletes everything the
+   * statistics have stored in this browser. The key pair goes too, unless entries on the public leaderboard still
+   * need it; to withdraw them, call `removeAll()` of the leaderboard first.
    */
   consent(granted: boolean): void;
   track(name: string, data?: Record<string, Value | undefined>): void;
@@ -53,15 +53,16 @@ export interface Tracker {
 export function createTracker({ app, adminKey, relays = DEFAULT_RELAYS }: TrackerOptions): Tracker {
   if (!isAppId(app)) throw new Error('app: lower-case letters, digits and hyphens only');
   const recipient = publicKeyOf(adminKey);
+  /** `player` held a random ID before there were key pairs. */
   const keys = { player: `cm:${app}:player`, ref: `cm:${app}:ref`, outbox: `cm:${app}:outbox` };
+  const players = new Players(app);
   const outbox = new Outbox(relays, keys.outbox);
-  // A new key for every page view: relays cannot link visits of the same person.
-  const secret = generateSecretKey();
-  const conversation = getConversationKey(secret, recipient);
+  // A throwaway key for every page view: relays cannot link visits of the same player, or a visit with the leaderboard.
+  const sender = createSender(generateSecretKey(), recipient);
   const session = randomId();
 
   let granted = false;
-  let player = '';
+  let player: Uint8Array | null = null;
   let ref: string | undefined;
   let waiting: TrackEvent[] = [];
   let timer: ReturnType<typeof setInterval> | undefined;
@@ -73,24 +74,27 @@ export function createTracker({ app, adminKey, relays = DEFAULT_RELAYS }: Tracke
   function consent(yes: boolean): void {
     if (!yes) {
       granted = false;
+      player = null;
       waiting = [];
       clearInterval(timer);
       clearTimeout(collecting);
       outbox.discard();
       forget(keys.player);
       forget(keys.ref);
+      players.forbidStats();
       return;
     }
     if (granted) return;
     granted = true;
-    const known = recall<string>(keys.player);
-    player = known ?? randomId();
-    remember(keys.player, player);
+    const { secret, known } = players.allowStats();
+    player = secret;
+    const returning = known || recall(keys.player) !== null;
+    forget(keys.player);
     ref = affiliate();
     visibleSince = document.visibilityState === 'visible' ? Date.now() : null;
     timer = setInterval(tick, TICK_MS);
     outbox.resend();
-    track('session_start', { from: referringSite(), lang: navigator.language, returning: Boolean(known), ...device() });
+    track('session_start', { from: referringSite(), lang: navigator.language, returning, ...device() });
   }
 
   function tick(): void {
@@ -118,18 +122,11 @@ export function createTracker({ app, adminKey, relays = DEFAULT_RELAYS }: Tracke
 
   function flush(): void {
     clearTimeout(collecting);
-    if (!granted || waiting.length === 0) return;
+    if (!player || waiting.length === 0) return;
     try {
-      const batch: Batch | null = cleanBatch({ v: 1, app, s: session, p: player, ref, ev: waiting });
+      const batch = cleanBatch({ app, s: session, ref, ev: waiting }, '');
       waiting = [];
-      if (!batch) return;
-      const at = now();
-      outbox.add(finalizeEvent({
-        kind: TRACK_KIND,
-        created_at: at,
-        tags: [['p', recipient], ['expiration', String(at + RETENTION_DAYS * DAY_S)]],
-        content: encrypt(JSON.stringify(batch), conversation),
-      }, secret));
+      if (batch) outbox.add(sealPacket(batch, player, recipient, sender, now()));
     } catch (error) {
       console.warn('Crypto Manager:', error);
     }

@@ -1,7 +1,7 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
-import { decrypt, getConversationKey } from 'nostr-tools/nip44';
 import type { Event } from 'nostr-tools/pure';
-import { cleanBatch, TRACK_KIND, type Batch } from '../../shared/protocol';
+import { openPacket } from '../../shared/packet';
+import { TRACK_KIND, type Batch } from '../../shared/protocol';
 import { deriveAesKey, open, seal, type Bytes } from '../identity/keys';
 import type { Session } from '../identity/identity';
 import { fetchAll, type RelayReport } from './relays';
@@ -96,16 +96,12 @@ export class Store {
   }
 
   private read(event: Event): Batch | null {
-    try {
-      // Packets from the future would distort next month's contest.
-      if (event.created_at > Date.now() / 1000 + 600) return null;
-      const batch = cleanBatch(JSON.parse(decrypt(event.content, getConversationKey(this.session.inboxKey, event.pubkey))));
-      if (!batch) return null;
-      // The time inside must match the time of the packet, otherwise the packet's time counts.
-      for (const e of batch.ev) if (e.t > event.created_at + 60 || e.t < event.created_at - DAY_S) e.t = event.created_at;
-      return batch;
-    } catch {
-      return null;
-    }
+    // Packets from the future would distort next month's contest.
+    if (event.created_at > Date.now() / 1000 + 600) return null;
+    const batch = openPacket(event, this.session.inboxKey, this.session.publicKey);
+    if (!batch) return null;
+    // The time inside must match the time of the packet, otherwise the packet's time counts.
+    for (const e of batch.ev) if (e.t > event.created_at + 60 || e.t < event.created_at - DAY_S) e.t = event.created_at;
+    return batch;
   }
 }

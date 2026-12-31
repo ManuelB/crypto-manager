@@ -54,7 +54,8 @@ function show(): Leaderboard {
 }
 document.getElementById('show')!.addEventListener('click', () => attempt(show));
 document.getElementById('publish')!.addEventListener('click', () => attempt(() => {
+  show().join();
   const published = show().submit({ ...result(), name: input('pseudonym').value });
-  log(published ? 'Published.' : 'Not published: there is already a better result under this name.');
+  log(published ? `Published as ${show().nameOf()}.` : 'Not published: you already have a better result.');
 }));
 document.getElementById('withdraw')!.addEventListener('click', () => attempt(() => show().removeAll()));

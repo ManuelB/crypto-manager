@@ -277,7 +277,7 @@ function Relays() {
     await updateSettings({ relays: list });
   };
   return (
-    <Card title="Relays" hint="This is where games leave their data. While the manager is open, it arrives right away; otherwise it waits here. If you change the default, enter the same relays in the SDK.">
+    <Card title="Relays" hint="This is where games leave their data. While the manager is open, it arrives right away; otherwise it waits here. If one of them refuses, for example because of too many requests, a spare relay takes over. If you change the default, enter the same relays in the SDK.">
       <Draft value={settings.relays} onSave={save}>
         {(relays, set) => <Field label="One address per line"><textarea rows={4} className="mono" value={relays.join('\n')} onChange={(e) => set(e.target.value.split('\n'))} spellCheck={false} /></Field>}
       </Draft>

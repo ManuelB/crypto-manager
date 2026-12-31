@@ -9,15 +9,15 @@ import { PublicLeaderboard } from './PublicLeaderboard';
 const TOP = 100;
 
 export function Leaderboard() {
-  const { entries, games } = useApp();
+  const { entries, games, nameOf } = useApp();
   const [appId, setApp] = useState('');
   const [boardId, setBoard] = useState('');
   const [month, setMonth] = useState(() => monthOf(Date.now() / 1000));
   const app = games.find((a) => a.id === appId) ?? games[0];
   const board = app?.boards.find((b) => b.id === boardId) ?? app?.boards[0];
   const result = useMemo(
-    () => (app && board ? leaderboard(entries, monthRange(month), app.id, board) : null),
-    [entries, month, app, board],
+    () => (app && board ? leaderboard(entries, monthRange(month), app.id, board, nameOf) : null),
+    [entries, month, app, board, nameOf],
   );
 
   if (games.length === 0) return <Page title="Leaderboard"><Card><NoGames /></Card></Page>;

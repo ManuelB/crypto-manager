@@ -7,7 +7,7 @@ Statistics, leaderboards, an affiliate program, contests and donations for brows
 | Area | What it does |
 | --- | --- |
 | Overview, Leaderboard | Games deposit encrypted data with a small SDK, only you can read it. While the app is open, new data appears within a second |
-| Public leaderboard | Players publish their best results under a pseudonym, live for everyone and without a server. You can hide unsuitable names |
+| Public leaderboard | The best results of all players, live for everyone and without a server. They get there by themselves, as "Player 3f2a9" or under a pseudonym. You can hide unsuitable names |
 | Affiliates | Whoever sends players with `?ref=<their address>` gets a commission |
 | Contests | Prize money is locked in a smart contract, for the most points or the most traffic in a month |
 | Donations | Collect for an organization that claims the money with the key of its TLS certificate. After 90 days the rest goes to an address of your choice |

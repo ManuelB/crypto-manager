@@ -1,6 +1,6 @@
 import type { Event } from 'nostr-tools/pure';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { listen } from '../../shared/listen';
+import { connectionsTo } from '../../shared/connections';
 import { HIDDEN_KIND, HIDDEN_LIST, SCORE_KIND, ScoreTable, type PublicScore } from '../../shared/scores';
 
 const REDRAW_MS = 200;
@@ -27,7 +27,7 @@ export function usePublicScores(owner: string, relays: string[]): PublicScores {
     setReady(false);
     setVersion((v) => v + 1);
     let redraw: ReturnType<typeof setTimeout> | undefined;
-    const stop = listen(relays, [{ kinds: [SCORE_KIND], '#p': [owner], limit: 500 }, hiddenListFilter(owner)], (event) => {
+    const stop = connectionsTo(relays).subscribe([{ kinds: [SCORE_KIND], '#p': [owner], limit: 500 }, hiddenListFilter(owner)], (event) => {
       if (table.current.add(event)) redraw ??= setTimeout(() => { redraw = undefined; setVersion((v) => v + 1); }, REDRAW_MS);
     }, () => setReady(true));
     return () => {

@@ -1,5 +1,6 @@
 import type { Event } from 'nostr-tools/pure';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { playerId, playerName } from '../shared/player';
 import { archiveName, createArchive, pinToIpfs } from './data/archive';
 import { follow, type RelayReport } from './data/relays';
 import { usePublicScores, type PublicScores } from './data/publicScores';
@@ -25,6 +26,8 @@ interface AppState {
   /** Every game that has sent something, unless hidden */
   games: AppConfig[];
   publicScores: PublicScores;
+  /** What a player from the statistics is called: as on the public leaderboard, where the same key pair signs */
+  nameOf(player: string): string;
   /** Number of relays that push new data right now */
   live: number;
   syncing: boolean;
@@ -174,14 +177,16 @@ export function AppProvider({ initial, onSignOut, children }: Props) {
   }, [store, updateSettings]);
 
   const publicScores = usePublicScores(session.publicKey, relays);
+  const names = useMemo(() => new Map(publicScores.scores.map((s) => [playerId(s.player), s.name])), [publicScores]);
+  const nameOf = useCallback((player: string) => names.get(player) ?? playerName(player), [names]);
   const { apps, hiddenApps } = settings;
   const shown = useMemo(() => (hiddenApps.length === 0 ? entries : entries.filter((e) => !hiddenApps.includes(e.batch.app))), [entries, hiddenApps]);
   const games = useMemo(() => gamesOf(apps, seenIn(shown, publicScores), hiddenApps), [apps, shown, publicScores, hiddenApps]);
 
   const value = useMemo<AppState>(() => ({
-    session, setSession, settings, updateSettings, adoptSettings, store, entries: shown, games, publicScores, live, syncing, syncError, relayReports, sync, reloadEntries,
+    session, setSession, settings, updateSettings, adoptSettings, store, entries: shown, games, publicScores, nameOf, live, syncing, syncError, relayReports, sync, reloadEntries,
     archive, signOut: onSignOut,
-  }), [session, settings, updateSettings, adoptSettings, store, shown, games, publicScores, live, syncing, syncError, relayReports, sync, reloadEntries, archive, onSignOut]);
+  }), [session, settings, updateSettings, adoptSettings, store, shown, games, publicScores, nameOf, live, syncing, syncError, relayReports, sync, reloadEntries, archive, onSignOut]);
 
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

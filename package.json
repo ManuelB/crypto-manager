@@ -20,6 +20,7 @@
     "contracts": "npm --prefix contracts run export"
   },
   "dependencies": {
+    "@noble/hashes": "2.4.0",
     "idb": "^8.0.4",
     "nostr-tools": "^2.27.0",
     "react": "^19.3.1",

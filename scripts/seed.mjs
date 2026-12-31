@@ -1,5 +1,6 @@
 // Fills a relay with made-up data of two games, so there is something to see during development.
 // Usage: node scripts/seed.mjs <npub> [ws://localhost:7447]
+import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { decode } from 'nostr-tools/nip19';
 import { encrypt, getConversationKey } from 'nostr-tools/nip44';
@@ -37,8 +38,8 @@ export function samplePackets(recipient, now = Math.floor(Date.now() / 1000), da
         const points = Math.round(max * (0.2 + next() * 0.8));
         const [device, os, browser] = DEVICES[Math.floor(next() * next() * DEVICES.length)];
         const control = device === 'desktop' ? 'keyboard' : 'touch';
-        packets.push(packet(recipient, at, {
-          v: 1, app, s: `seed-${packets.length}-${day}`, p: `seed-player-${player}`, ...(ref ? { ref } : {}),
+        packets.push(packet(recipient, at, playerKey(app, player), {
+          app, s: `seed-${packets.length}-${day}`, ...(ref ? { ref } : {}),
           ev: [
             { n: 'session_start', t: at - 150, d: { device, os, browser, lang: 'en-GB', ...(from > 0.7 ? { from: from > 0.85 ? 'github.com' : 'news.ycombinator.com' } : {}) } },
             { n: 'screen', t: at - 150, d: { name: 'start' } },
@@ -48,7 +49,7 @@ export function samplePackets(recipient, now = Math.floor(Date.now() / 1000), da
               { n: 'game_start', t: at - 110, d: { mode: board, control } },
               { n: 'screen', t: at - 110, d: { name: 'round' } },
               { n: 'round_finish', t: at - 10, d: { points, seconds: 100, hits: Math.round(points / 30), control, fps: 60 - Math.round(next() * 25) } },
-              { n: 'score', t: at - 10, d: { board, points, seconds: 100, nickname: NAMES[player % NAMES.length] } },
+              { n: 'score', t: at - 10, d: { board, points, seconds: 100, ...(player % 3 ? { nickname: NAMES[player % NAMES.length] } : {}) } },
               { n: 'screen', t: at - 10, d: { name: 'results' } },
             ] : []),
             { n: 'active', t: at, d: { seconds: Math.round(20 + next() * 400) } },
@@ -60,9 +61,15 @@ export function samplePackets(recipient, now = Math.floor(Date.now() / 1000), da
   return packets;
 }
 
-export function packet(recipient, at, batch) {
+/** Always the same key pair for the same made-up player */
+export const playerKey = (app, player) => createHash('sha256').update(`seed ${app} ${player}`).digest();
+
+/** The same format as in src/shared/packet.ts */
+export function packet(recipient, at, player, batch) {
   const secret = generateSecretKey();
-  return finalizeEvent({ kind: 4711, created_at: at, tags: [['p', recipient]], content: encrypt(JSON.stringify(batch), getConversationKey(secret, recipient)) }, secret);
+  const tags = [['p', recipient]];
+  const inner = finalizeEvent({ kind: 4711, created_at: at, tags, content: JSON.stringify(batch) }, player);
+  return finalizeEvent({ kind: 4711, created_at: at, tags, content: encrypt(JSON.stringify(inner), getConversationKey(secret, recipient)) }, secret);
 }
 
 export async function send(relay, packets) {

@@ -1,3 +1,4 @@
+import { playerName } from '../../shared/player';
 import type { TrackEvent } from '../../shared/protocol';
 import type { Entry } from '../data/store';
 import type { Board, Settings } from '../data/settings';
@@ -81,14 +82,14 @@ export interface Leaderboard {
 }
 
 /** The best result per player. In a tie, whoever got there first is ahead. */
-export function leaderboard(entries: Entry[], range: Range, app: string, board: Board): Leaderboard {
+export function leaderboard(entries: Entry[], range: Range, app: string, board: Board, nameOf = playerName): Leaderboard {
   const best = new Map<string, Standing>();
   const rejected: Leaderboard['rejected'] = [];
   for (const f of facts(entries, range, app)) {
     if (f.n !== 'score' || f.d.board !== board.id) continue;
     const points = typeof f.d.points === 'number' ? f.d.points : NaN;
     const seconds = typeof f.d.seconds === 'number' ? f.d.seconds : NaN;
-    const nickname = typeof f.d.nickname === 'string' && f.d.nickname ? f.d.nickname : `Player ${f.player.slice(0, 4)}`;
+    const nickname = typeof f.d.nickname === 'string' && f.d.nickname ? f.d.nickname : nameOf(f.player);
     const reason = implausible(points, seconds, board);
     if (reason) {
       rejected.push({ nickname, points, seconds, at: f.t, reason });

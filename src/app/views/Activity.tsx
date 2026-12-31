@@ -14,7 +14,7 @@ const FIRST = 5;
 const PAGE = 20;
 
 export function Activity() {
-  const { entries, games } = useApp();
+  const { entries, games, nameOf } = useApp();
   const [days, setDays] = useState(7);
   const [app, setApp] = useState('');
   const [chosen, setChosen] = useState('');
@@ -26,7 +26,7 @@ export function Activity() {
   }, [entries, days, app]);
   const event = events.find((e) => e.name === chosen) ?? events.find((e) => e.name === 'game_start') ?? events[0];
   const fields = useMemo(() => (event ? fieldReports(entries, lastDays(days), event.name, app || undefined) : []), [entries, days, app, event?.name]);
-  const nameOf = (id: string) => games.find((g) => g.id === id)?.name ?? id;
+  const gameName = (id: string) => games.find((g) => g.id === id)?.name ?? id;
 
   return (
     <Page title="Activity" lead="What players do in your games. New events appear by themselves." actions={
@@ -38,7 +38,7 @@ export function Activity() {
       {!event ? <Card>{games.length === 0 ? <NoGames /> : <Empty>Nothing has happened in this period.</Empty>}</Card> : (
         <>
           <Card title="Latest visits" hint="Open a visit to see it step by step.">
-            <div className="visits">{visits.slice(0, shown).map((v) => <VisitRow key={v.session} visit={v} game={nameOf(v.app)} />)}</div>
+            <div className="visits">{visits.slice(0, shown).map((v) => <VisitRow key={v.session} visit={v} game={gameName(v.app)} player={nameOf(v.player)} />)}</div>
             {visits.length > shown && <button type="button" className="small" onClick={() => setShown(shown + PAGE)}>Show more</button>}
           </Card>
           {screens.length > 0 && (
@@ -73,8 +73,8 @@ export function Activity() {
   );
 }
 
-function VisitRow({ visit: v, game }: { visit: Visit; game: string }) {
-  const facts = [game, `Player ${v.player.slice(0, 4)}`, v.device, v.active > 0 && formatDuration(v.active), `${v.rounds} ${v.rounds === 1 ? 'round' : 'rounds'}`];
+function VisitRow({ visit: v, game, player }: { visit: Visit; game: string; player: string }) {
+  const facts = [game, player, v.device, v.active > 0 && formatDuration(v.active), `${v.rounds} ${v.rounds === 1 ? 'round' : 'rounds'}`];
   return (
     <details>
       <summary><b>{formatTime(v.start)}</b> {facts.filter(Boolean).join(' · ')}</summary>

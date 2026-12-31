@@ -2,7 +2,7 @@
  * The format in which games deposit data. Shared by the SDK and the app.
  *
  * A packet is a Nostr event of kind TRACK_KIND. All that can be read from outside is the recipient's public key,
- * a throwaway key of the sender, time and size. The content is encrypted with NIP-44.
+ * a throwaway key of the sender, time and size. The content is encrypted with NIP-44, see packet.ts.
  */
 export const TRACK_KIND = 4711;
 /** After this, relays may delete a packet (NIP-40). Enough for a monthly contest and its evaluation. */
@@ -13,6 +13,13 @@ export const DEFAULT_RELAYS = [
   'wss://relay.primal.net',
   'wss://nostr.mom',
   'wss://offchain.pub',
+];
+
+/** Take the place of a default relay that refuses, for example because of too many requests (429). Tested like the others. */
+export const SPARE_RELAYS = [
+  'wss://relay.snort.social',
+  'wss://nostr.bitcoiner.social',
+  'wss://purplerelay.com',
 ];
 
 export type Value = string | number | boolean;
@@ -26,11 +33,10 @@ export interface TrackEvent {
 }
 
 export interface Batch {
-  v: 1;
   app: string;
   /** Session: one page view */
   s: string;
-  /** Player: random ID of this browser */
+  /** Player: ID made from their public key, see player.ts. It is not part of the packet but follows from its signature. */
   p: string;
   /** Wallet address of the affiliate who referred the visit */
   ref?: string;
@@ -68,11 +74,11 @@ export function cleanEvent(v: unknown): TrackEvent | null {
 }
 
 /** Anyone can send packets. That is why nothing gets into the reports unchecked. */
-export function cleanBatch(v: unknown): Batch | null {
-  if (!isObject(v) || v.v !== 1 || !isAppId(v.app) || !isId(v.s) || !isId(v.p) || !Array.isArray(v.ev)) return null;
+export function cleanBatch(v: unknown, player: string): Batch | null {
+  if (!isObject(v) || !isAppId(v.app) || !isId(v.s) || !Array.isArray(v.ev)) return null;
   const ev = v.ev.slice(0, MAX_EVENTS).map(cleanEvent).filter((e) => e !== null);
   if (ev.length === 0) return null;
-  const batch: Batch = { v: 1, app: v.app, s: v.s, p: v.p, ev };
+  const batch: Batch = { app: v.app, s: v.s, p: player, ev };
   if (isWalletAddress(v.ref)) batch.ref = v.ref.toLowerCase();
   return batch;
 }
