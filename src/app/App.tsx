@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { Settings } from './data/settings';
 import type { Session } from './identity/identity';
 import { AppProvider, useApp } from './state';
+import { Activity } from './views/Activity';
 import { Affiliates } from './views/Affiliates';
 import { Contests } from './views/Contests';
 import { Donations } from './views/Donations';
@@ -13,6 +14,7 @@ import { NETWORKS } from './chain/networks';
 
 const VIEWS = {
   overview: { title: 'Overview', view: Overview },
+  activity: { title: 'Activity', view: Activity },
   leaderboard: { title: 'Leaderboard', view: Leaderboard },
   affiliates: { title: 'Affiliates', view: Affiliates },
   contests: { title: 'Contests', view: Contests },

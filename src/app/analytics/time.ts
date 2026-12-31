@@ -50,11 +50,19 @@ export interface Range {
 
 export const monthRange = (month: string): Range => ({ from: startOf(month), to: startOf(shiftMonth(month, 1)) });
 
+const DAY_S = 86_400;
+
+/** The last days including today. Counting from noon copes with clock changes. */
+export function lastDays(days: number): Range {
+  const today = startOf(dayOf(Date.now() / 1000));
+  return { from: startOf(dayOf(today + DAY_S / 2 - (days - 1) * DAY_S)), to: startOf(dayOf(today + 1.5 * DAY_S)) };
+}
+
 /** All days a range touches */
 export function daysIn({ from, to }: Range): string[] {
   const days: string[] = [];
   // Steps of 24 hours starting at noon, so a day with 23 or 25 hours is still hit exactly once.
-  for (let t = startOf(dayOf(from)) + 43_200; t < to + 43_200; t += 86_400) {
+  for (let t = startOf(dayOf(from)) + DAY_S / 2; t < to + DAY_S / 2; t += DAY_S) {
     const day = dayOf(t);
     if (startOf(day) < to) days.push(day);
   }

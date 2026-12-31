@@ -130,18 +130,9 @@ async function run() {
   step('Identity set up with a passkey, keyring and settings are on the relay');
 
   await go('Leaderboard');
-  await page.getByText('Add your first game').waitFor();
+  await page.getByText('No game has sent anything yet').waitFor();
   await go('Settings');
-  const gameList = card('Games');
-  for (const [i, [name, id, board, most, shortest]] of [['Space Runner', 'space-runner', 'arcade', 15_000, 60], ['Word Quiz', 'word-quiz', 'classic', 1_000, 20]].entries()) {
-    await gameList.getByRole('button', { name: 'Add a game' }).click();
-    const game = gameList.locator('fieldset').nth(i);
-    for (const [label, value] of [['Name', name], ['ID in the SDK', id], ['Address', `https://example.org/${id}/`], ['Board', board], ['ID', board], ['Highest possible score', most], ['Shortest round in s', shortest]]) {
-      await game.getByLabel(label, { exact: true }).fill(String(value));
-    }
-  }
-  await gameList.getByRole('button', { name: 'Save' }).click();
-  await card('Add tracking').getByText("app: 'space-runner'").waitFor();
+  await card('Add tracking').getByText("app: 'my-game'").waitFor();
   const npub = await card('Add tracking').locator('code').first().textContent();
   const recipient = decode(npub).data;
   await page.getByText('Custom endpoints').click();
@@ -218,9 +209,19 @@ async function run() {
     await button('Fetch new data').click();
     await page.getByRole('cell', { name: 'Mia', exact: true }).first().waitFor();
     step('About 400 packets fetched, verified and decrypted');
-    const top = await page.locator('main table').first().locator('tbody tr').evaluateAll((rows) => rows.slice(0, 2).map((r) => [r.cells[1].textContent, r.cells[2].textContent]));
-    assert.deepEqual(top, [['Mia', '14,000'], ['Leo', '13,000']]);
+    const top = () => page.locator('main table').first().locator('tbody tr').evaluateAll((rows) => rows.slice(0, 2).map((r) => [r.cells[1].textContent, r.cells[2].textContent]));
+    // Nobody has added a game or a board. Without limits, every result counts.
+    assert.deepEqual(await page.getByLabel('Game').locator('option').allTextContents(), ['Space Runner', 'Word Quiz']);
+    assert.deepEqual(await top(), [['Cheater', '999,999'], ['Mia', '14,000']]);
+    step('Games and boards have appeared by themselves');
+    await go('Settings');
+    const runner = card('Games').locator('fieldset').first();
+    for (const [label, value] of [['Highest possible score', 15_000], ['Shortest round in s', 60], ['Address (optional)', 'https://example.org/space-runner/']]) await runner.getByLabel(label).fill(String(value));
+    await card('Games').getByRole('button', { name: 'Save' }).click();
+    await card('Games').locator('button:disabled', { hasText: 'Save' }).waitFor();
+    await go('Leaderboard');
     await page.getByText('1 rejected result').waitFor();
+    assert.deepEqual(await top(), [['Mia', '14,000'], ['Leo', '13,000']]);
     await shot('02-leaderboard');
     await go('Overview');
     await page.locator('.chart svg').first().waitFor();
@@ -229,6 +230,28 @@ async function run() {
     await page.locator('#vg-tooltip-element.visible').waitFor();
     await shot('03-overview');
     step('Leaderboard and charts are right, also under the strict Content Security Policy');
+
+    await go('Activity');
+    await card('How far visitors get').locator('svg').waitFor();
+    await card('Details of an event').getByLabel('Event').selectOption('round_finish');
+    await card('Details of an event').getByRole('cell', { name: 'Fps' }).waitFor();
+    await page.locator('.visits details').first().locator('summary').click();
+    await page.locator('.visits details[open]').getByRole('cell', { name: 'Session start' }).waitFor();
+    await page.waitForTimeout(400);
+    await shot('03-activity');
+    await go('Settings');
+    const hidden = card('Games').locator('fieldset', { hasText: 'word-quiz' });
+    await hidden.getByRole('button', { name: 'Hide this game' }).click();
+    await hidden.waitFor({ state: 'detached' });
+    await go('Activity');
+    assert.deepEqual(await page.getByLabel('Game').first().locator('option').allTextContents(), ['All games', 'Space Runner']);
+    await go('Settings');
+    await card('Games').getByRole('button', { name: 'Show again' }).click();
+    await hidden.waitFor();
+    await go('Affiliates');
+    await page.getByLabel('Base address of the affiliate').fill(AFFILIATE);
+    await page.getByText(`https://example.org/space-runner/?ref=${AFFILIATE}`, { exact: true }).waitFor();
+    step('Activity shows events, screens and visits; a game can be hidden and shown again');
 
     // ---------- Create contests ----------
     await rpc('dev_fund', wallet, 500);
@@ -354,10 +377,21 @@ async function run() {
     await page.locator('.chart svg').first().waitFor();
     await page.waitForTimeout(400);
     await shot('13-dark');
+    await go('Activity');
+    await page.locator('.chart svg').nth(1).waitFor();
+    await page.waitForTimeout(400);
+    await shot('15-activity-dark');
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(400);
+    await page.locator('.visits details').first().locator('summary').click();
+    await shot('16-activity-phone');
+    const fits = async (view) => assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${view} is too wide for a phone`);
+    await fits('Activity');
+    await go('Overview');
+    await page.locator('.chart svg').first().waitFor();
+    await page.waitForTimeout(400);
     await shot('14-phone');
-    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'something is too wide for a phone');
+    await fits('Overview');
   }
 
   // ---------- Donations ----------

@@ -1,5 +1,4 @@
-// Fills a relay with made-up data, so there is something to see during development. The data belongs to two games
-// with the IDs "space-runner" (board "arcade") and "word-quiz" (board "classic"). Add them in the settings to see it.
+// Fills a relay with made-up data of two games, so there is something to see during development.
 // Usage: node scripts/seed.mjs <npub> [ws://localhost:7447]
 import { pathToFileURL } from 'node:url';
 import { decode } from 'nostr-tools/nip19';
@@ -9,6 +8,7 @@ import { WebSocket } from 'ws';
 
 const DAY = 86_400;
 const NAMES = ['Mia', 'Leo', 'Emma', 'Noah', 'Lina', 'Paul', 'Ida', 'Ben', 'Ella', 'Finn'];
+const DEVICES = [['desktop', 'Windows', 'Chrome'], ['phone', 'Android', 'Chrome'], ['phone', 'iOS', 'Safari'], ['desktop', 'macOS', 'Safari'], ['tablet', 'iOS', 'Safari'], ['desktop', 'Linux', 'Firefox'], ['tv', 'TV', 'other']];
 export const AFFILIATES = ['0x1111111111111111111111111111111111111111', '0x2222222222222222222222222222222222222222', '0x3333333333333333333333333333333333333333'];
 
 /** Same sequence on every run, so tests stay comparable */
@@ -34,15 +34,24 @@ export function samplePackets(recipient, now = Math.floor(Date.now() / 1000), da
         const from = next();
         const ref = from < 0.18 ? AFFILIATES[Math.floor(next() * next() * 3)] : undefined;
         const played = next() < 0.8;
+        const points = Math.round(max * (0.2 + next() * 0.8));
+        const [device, os, browser] = DEVICES[Math.floor(next() * next() * DEVICES.length)];
+        const control = device === 'desktop' ? 'keyboard' : 'touch';
         packets.push(packet(recipient, at, {
           v: 1, app, s: `seed-${packets.length}-${day}`, p: `seed-player-${player}`, ...(ref ? { ref } : {}),
           ev: [
-            { n: 'session_start', t: at - 50, d: from > 0.7 ? { from: from > 0.85 ? 'github.com' : 'news.ycombinator.com' } : {} },
-            { n: 'active', t: at, d: { seconds: Math.round(20 + next() * 400) } },
+            { n: 'session_start', t: at - 150, d: { device, os, browser, lang: 'en-GB', ...(from > 0.7 ? { from: from > 0.85 ? 'github.com' : 'news.ycombinator.com' } : {}) } },
+            { n: 'screen', t: at - 150, d: { name: 'start' } },
+            { n: 'loaded', t: at - 147, d: { seconds: 1 + Math.round(next() * 5) } },
+            ...(next() < 0.9 ? [{ n: 'screen', t: at - 130, d: { name: 'menu' } }] : []),
             ...(played ? [
-              { n: 'game_start', t: at - 40, d: {} },
-              { n: 'score', t: at, d: { board, points: Math.round(max * (0.2 + next() * 0.8)), seconds: 100, nickname: NAMES[player % NAMES.length] } },
+              { n: 'game_start', t: at - 110, d: { mode: board, control } },
+              { n: 'screen', t: at - 110, d: { name: 'round' } },
+              { n: 'round_finish', t: at - 10, d: { points, seconds: 100, hits: Math.round(points / 30), control, fps: 60 - Math.round(next() * 25) } },
+              { n: 'score', t: at - 10, d: { board, points, seconds: 100, nickname: NAMES[player % NAMES.length] } },
+              { n: 'screen', t: at - 10, d: { name: 'results' } },
             ] : []),
+            { n: 'active', t: at, d: { seconds: Math.round(20 + next() * 400) } },
           ],
         }));
       }

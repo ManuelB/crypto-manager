@@ -4,6 +4,7 @@ import {
   cleanBatch, cleanEvent, DEFAULT_RELAYS, isAppId, isWalletAddress, RETENTION_DAYS, TRACK_KIND,
   type Batch, type TrackEvent, type Value,
 } from '../shared/protocol';
+import { device } from './device';
 import { publicKeyOf } from './key';
 import { Outbox } from './outbox';
 import { forget, recall, remember } from './storage';
@@ -11,7 +12,8 @@ import { forget, recall, remember } from './storage';
 const DAY_S = 86_400;
 const TICK_MS = 10_000;
 /** Events are sent this soon, together with others that follow at once. */
-const COLLECT_MS = 1_000;
+const COLLECT_MS = 2_000;
+const MAX_ERRORS = 5;
 const REF_DAYS = 30;
 /** The first report comes early, because it decides whether a referred visit counts. */
 const FIRST_ACTIVE_REPORT_S = 30;
@@ -44,7 +46,7 @@ export interface Tracker {
   consent(granted: boolean): void;
   track(name: string, data?: Record<string, Value | undefined>): void;
   score(score: Score): void;
-  /** Sends what has been collected right away. Otherwise that happens after a second and when leaving the page. */
+  /** Sends what has been collected right away. Otherwise that happens after two seconds and when leaving the page. */
   flush(): void;
 }
 
@@ -66,6 +68,7 @@ export function createTracker({ app, adminKey, relays = DEFAULT_RELAYS }: Tracke
   let collecting: ReturnType<typeof setTimeout> | undefined;
   let visibleSince: number | null = null;
   let reportActiveAfter = FIRST_ACTIVE_REPORT_S;
+  let errors = 0;
 
   function consent(yes: boolean): void {
     if (!yes) {
@@ -80,13 +83,14 @@ export function createTracker({ app, adminKey, relays = DEFAULT_RELAYS }: Tracke
     }
     if (granted) return;
     granted = true;
-    player = recall<string>(keys.player) ?? randomId();
+    const known = recall<string>(keys.player);
+    player = known ?? randomId();
     remember(keys.player, player);
     ref = affiliate();
     visibleSince = document.visibilityState === 'visible' ? Date.now() : null;
     timer = setInterval(tick, TICK_MS);
     outbox.resend();
-    track('session_start', { from: referringSite(), lang: navigator.language, touch: matchMedia('(pointer: coarse)').matches });
+    track('session_start', { from: referringSite(), lang: navigator.language, returning: Boolean(known), ...device() });
   }
 
   function tick(): void {
@@ -151,6 +155,13 @@ export function createTracker({ app, adminKey, relays = DEFAULT_RELAYS }: Tracke
     visibleSince = null;
     flush();
   });
+
+  /** Only the type and the line of code. Messages can contain anything, even names. */
+  function reportError(error: unknown, at: string): void {
+    if (granted && errors++ < MAX_ERRORS) track('error', { type: error instanceof Error ? error.name : 'unknown', at });
+  }
+  addEventListener('error', (e) => reportError(e.error, e.filename ? `${e.filename.split(/[?#]/)[0]!.split('/').pop()}:${e.lineno}` : 'unknown'));
+  addEventListener('unhandledrejection', (e) => reportError(e.reason, 'promise'));
 
   /** The last affiliate link counts, for 30 days. */
   function affiliate(): string | undefined {

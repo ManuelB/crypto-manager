@@ -17,15 +17,26 @@ export function MonthPicker({ value, onChange, upcoming }: { value: string; onCh
   );
 }
 
-export const NoGames = () => <Empty>Add your first game in the <a href="#settings">settings</a>.</Empty>;
+export const NoGames = () => <Empty>No game has sent anything yet. Games appear here by themselves with their first data. The <a href="#settings">settings</a> show how to connect one.</Empty>;
 
 export function AppPicker({ value, onChange, all }: { value: string; onChange(app: string): void; all?: string }) {
-  const { settings } = useApp();
+  const { games } = useApp();
   return (
     <Field label="Game">
       <select value={value} onChange={(e) => onChange(e.target.value)}>
         {all && <option value="">{all}</option>}
-        {settings.apps.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+        {games.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+      </select>
+    </Field>
+  );
+}
+
+export function DaysPicker({ value, onChange }: { value: number; onChange(days: number): void }) {
+  return (
+    <Field label="Period">
+      <select value={value} onChange={(e) => onChange(Number(e.target.value))}>
+        <option value={1}>Today</option>
+        {[7, 30, 90].map((d) => <option key={d} value={d}>Last {d} days</option>)}
       </select>
     </Field>
   );

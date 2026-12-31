@@ -9,22 +9,22 @@ import { PublicLeaderboard } from './PublicLeaderboard';
 const TOP = 100;
 
 export function Leaderboard() {
-  const { entries, settings } = useApp();
-  const [appId, setApp] = useState(settings.apps[0]?.id ?? '');
+  const { entries, games } = useApp();
+  const [appId, setApp] = useState('');
   const [boardId, setBoard] = useState('');
   const [month, setMonth] = useState(() => monthOf(Date.now() / 1000));
-  const app = settings.apps.find((a) => a.id === appId);
+  const app = games.find((a) => a.id === appId) ?? games[0];
   const board = app?.boards.find((b) => b.id === boardId) ?? app?.boards[0];
   const result = useMemo(
     () => (app && board ? leaderboard(entries, monthRange(month), app.id, board) : null),
     [entries, month, app, board],
   );
 
-  if (settings.apps.length === 0) return <Page title="Leaderboard"><Card><NoGames /></Card></Page>;
+  if (games.length === 0) return <Page title="Leaderboard"><Card><NoGames /></Card></Page>;
   return (
     <Page title="Leaderboard" lead="The best result of each player in the selected month." actions={
       <>
-        <AppPicker value={appId} onChange={setApp} />
+        <AppPicker value={app?.id ?? ''} onChange={setApp} />
         <Field label="Board">
           <select value={board?.id ?? ''} onChange={(e) => setBoard(e.target.value)}>
             {app?.boards.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}

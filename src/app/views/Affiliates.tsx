@@ -91,7 +91,7 @@ function PayAffiliates({ month, payments, ready, onClose }: { month: string; pay
 }
 
 function LinkBuilder() {
-  const { settings } = useApp();
+  const { games } = useApp();
   const [address, setAddress] = useState('');
   const problem = addressProblem(address.trim());
   return (
@@ -100,8 +100,9 @@ function LinkBuilder() {
         <input className="mono address" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="0x…" spellCheck={false} />
       </Field>
       {address && problem && <p className="hint">{problem}</p>}
-      {!problem && settings.apps.length === 0 && <NoGames />}
-      {!problem && settings.apps.map((app) => {
+      {!problem && games.length === 0 && <NoGames />}
+      {!problem && games.map((app) => {
+        if (!app.url) return <p key={app.id} className="hint">{app.name}: enter its address in the <a href="#settings">settings</a> first.</p>;
         const link = new URL(app.url);
         link.searchParams.set('ref', address.trim());
         return <div key={app.id} className="copy-row"><span>{app.name}</span><code>{link.href}</code><CopyButton text={link.href} /></div>;

@@ -11,7 +11,7 @@ interface Fact extends TrackEvent {
 }
 
 /** All events of a period, optionally for one game only */
-function* facts(entries: Entry[], { from, to }: Range, app?: string): Generator<Fact> {
+export function* facts(entries: Entry[], { from, to }: Range, app?: string): Generator<Fact> {
   for (const { batch } of entries) {
     if (app && batch.app !== app) continue;
     for (const e of batch.ev) {
@@ -111,7 +111,7 @@ export function leaderboard(entries: Entry[], range: Range, app: string, board: 
 
 function implausible(points: number, seconds: number, { maxPoints, minSeconds }: Board): string | null {
   if (!Number.isInteger(points) || points < 0) return 'not a valid score';
-  if (points > maxPoints) return `more than ${maxPoints.toLocaleString('en-GB')} points`;
+  if (maxPoints !== null && points > maxPoints) return `more than ${maxPoints.toLocaleString('en-GB')} points`;
   if (!(seconds >= minSeconds)) return `shorter than ${minSeconds} s`;
   return null;
 }

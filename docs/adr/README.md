@@ -13,5 +13,6 @@ Each record answers four questions: what had to be decided, which options there 
 | [0007](0007-donations.md) | Organizations claim donations with a certificate the contract checks itself | accepted |
 | [0008](0008-hosting.md) | The app is published on GitHub Pages | accepted |
 | [0009](0009-public-leaderboard.md) | Public leaderboards consist of Nostr events signed by the players | accepted |
+| [0010](0010-games-appear-by-themselves.md) | Games and boards appear with their first data, the settings only refine them | accepted |
 
 Records are not edited once accepted; a new record replaces an old one.

@@ -25,7 +25,7 @@ npm install
 npm run dev        # http://localhost:5180
 ```
 
-Choose "Set up" and write down the recovery words. Then add a game in the settings and open the test game there to send the first data.
+Choose "Set up" and write down the recovery words. Then open the test game in the settings to send the first data. Games appear by themselves as soon as they send something.
 
 To work without the internet services, start a relay and a copy of the chain in two more terminals:
 
@@ -37,7 +37,7 @@ VITE_RELAYS=ws://localhost:7447 npm run dev
 node scripts/seed.mjs <your npub>                  # made-up data
 ```
 
-Then enter `http://localhost:8545` as the RPC and bundler address in the settings. To see the made-up data, add two games with the IDs `space-runner` (board `arcade`) and `word-quiz` (board `classic`).
+Then enter `http://localhost:8545` as the RPC and bundler address in the settings.
 
 ## Commands
 

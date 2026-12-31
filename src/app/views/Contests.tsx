@@ -44,12 +44,12 @@ export function Contests() {
 }
 
 function ContestCard({ contest: c, onSettle, onRefund }: { contest: Contest; onSettle(): void; onRefund(): void }) {
-  const { settings } = useApp();
+  const { games } = useApp();
   const over = c.end <= now();
   const status = c.status === 'settled' ? '✓ paid out' : c.status === 'refunded' ? 'ended without a winner' : over ? 'waiting for you to confirm the winners' : `runs until ${formatTime(c.end - 60)}`;
   return (
     <Card title={c.rules.title}>
-      <p className="hint">{describe(c.rules, settings.apps)} · {formatMonth(c.rules.period)} · <b>{status}</b></p>
+      <p className="hint">{describe(c.rules, games)} · {formatMonth(c.rules.period)} · <b>{status}</b></p>
       <ol className="prizes">
         {c.prizes.map((p, i) => <li key={i}>{formatEuro(p)}{c.winners[i] && <> to <Address value={c.winners[i]} /></>}</li>)}
       </ol>
@@ -79,18 +79,18 @@ interface Candidate {
 }
 
 function useCandidates({ rules }: Contest): Candidate[] {
-  const { entries, settings } = useApp();
+  const { entries, settings, games } = useApp();
   return useMemo(() => {
     const range = monthRange(rules.period);
     if (rules.kind === 'traffic') {
       return affiliates(entries, range, settings.affiliate, rules.app).filter((a) => a.qualified > 0)
         .map((a) => ({ key: a.affiliate, name: shortAddress(a.affiliate), result: `${formatNumber(a.qualified)} visitors`, wallet: a.affiliate }));
     }
-    const board = settings.apps.find((a) => a.id === rules.app)?.boards.find((b) => b.id === rules.board);
+    const board = games.find((a) => a.id === rules.app)?.boards.find((b) => b.id === rules.board);
     if (!rules.app || !board) return [];
     return leaderboard(entries, range, rules.app, board).standings
       .map((s) => ({ key: s.player, name: s.nickname, result: `${formatNumber(s.points)} points`, wallet: s.wallet ?? '' }));
-  }, [entries, settings, rules]);
+  }, [entries, settings.affiliate, games, rules]);
 }
 
 function Standings({ contest }: { contest: Contest }) {
@@ -143,14 +143,14 @@ function SettleDialog({ contest, onClose }: { contest: Contest; onClose(done: bo
 }
 
 function CreateDialog({ onClose }: { onClose(done: boolean): void }) {
-  const { settings, session } = useApp();
+  const { settings, session, games } = useApp();
   const next = shiftMonth(monthOf(now()), 1);
   const [kind, setKind] = useState<ContestRules['kind']>('score');
-  const [appId, setApp] = useState(settings.apps[0]?.id ?? '');
+  const [appId, setApp] = useState(games[0]?.id ?? '');
   const [boardId, setBoard] = useState('');
   const [period, setPeriod] = useState(next);
   const [prizes, setPrizes] = useState(['10']);
-  const app = settings.apps.find((a) => a.id === appId);
+  const app = games.find((a) => a.id === appId);
   const board = app?.boards.find((b) => b.id === boardId) ?? app?.boards[0];
   const amounts = prizes.map((p) => Number(p.replace(',', '.')));
   const valid = amounts.every((a) => a >= 0.01 && Number.isFinite(a));
@@ -158,7 +158,7 @@ function CreateDialog({ onClose }: { onClose(done: boolean): void }) {
   function choose(k: ContestRules['kind']) {
     setKind(k);
     setPrizes([k === 'traffic' ? '100' : '10']);
-    setApp(k === 'traffic' ? '' : settings.apps[0]?.id ?? '');
+    setApp(k === 'traffic' ? '' : games[0]?.id ?? '');
   }
 
   async function create() {
@@ -178,7 +178,7 @@ function CreateDialog({ onClose }: { onClose(done: boolean): void }) {
           <option value="traffic">Whoever sends the most visitors</option>
         </select>
       </Field>
-      {settings.apps.length === 0 && kind === 'score' && <NoGames />}
+      {games.length === 0 && kind === 'score' && <NoGames />}
       <div className="row">
         <AppPicker value={appId} onChange={setApp} {...(kind === 'traffic' ? { all: 'All games' } : {})} />
         {kind === 'score' && (

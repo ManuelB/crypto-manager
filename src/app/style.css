@@ -145,6 +145,12 @@ details table { margin-top: 10px; }
 #vg-tooltip-element td { border: 0; padding: 1px 6px 1px 0; }
 #vg-tooltip-element td.key { color: var(--ink-2); }
 
+h3 { font-size: 15px; margin: 18px 0 0; }
+.visits details { border-bottom: 1px solid var(--grid); padding: 8px 0; }
+.visits summary { color: var(--ink-2); }
+.visits summary b { color: var(--ink); font-weight: 600; margin-right: 6px; }
+.visits + button { margin-top: 12px; }
+
 /* Notices and dialogs */
 .notice { display: flex; gap: 10px; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--border); border-left: 4px solid var(--accent); background: var(--surface); margin-bottom: 12px; }
 .notice.warning { border-left-color: var(--warning); }

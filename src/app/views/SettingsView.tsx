@@ -1,6 +1,7 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { readArchive } from '../data/archive';
 import { checkApp, type AppConfig, type NetworkId, type Settings } from '../data/settings';
+import { titleOf } from '../analytics/games';
 import { monthOf, formatMonth, formatTime } from '../analytics/time';
 import { missingDeployments } from '../chain/deployments';
 import { networkOf, NETWORKS, toEuro } from '../chain/networks';
@@ -9,13 +10,13 @@ import { addPasskey, recoveryAccount } from '../identity/identity';
 import { useApp } from '../state';
 import { useAction, useLoad } from '../ui/hooks';
 import { Card, CopyButton, Field, formatEuro, formatNumber, Notice, Page, Problem } from '../ui/basics';
-import { MonthPicker } from '../ui/parts';
+import { MonthPicker, NoGames } from '../ui/parts';
 
 export function SettingsView() {
   return (
     <Page title="Settings" lead="Everything here is stored encrypted on the relays and available on every device you sign in on.">
       <Sdk />
-      <Apps />
+      <Games />
       <AffiliateRules />
       <Wallet />
       <Passkeys />
@@ -26,35 +27,35 @@ export function SettingsView() {
 }
 
 function Sdk() {
-  const { session, settings } = useApp();
+  const { session, games } = useApp();
   const [chosen, setChosen] = useState('');
-  const app = settings.apps.find((a) => a.id === chosen) ?? settings.apps[0];
+  const game = games.find((a) => a.id === chosen) ?? games[0];
+  const app = game?.id ?? 'my-game';
+  const board = game?.boards[0]?.id ?? 'default';
   const snippet = `<script src="tracker.js"></script>
 <script>
   const tracker = CryptoManager.createTracker({
-    app: '${app?.id}',
+    app: '${app}',
     adminKey: '${session.npub}',
   });
   tracker.consent(true); // only after a grown-up has said yes
-  tracker.track('game_start');
-  tracker.score({ board: '${app?.boards[0]?.id ?? 'default'}', points: 1200, seconds: 95, nickname: 'Mia' });
+  tracker.track('game_start', { mode: 'easy' });
+  tracker.score({ board: '${board}', points: 1200, seconds: 95, nickname: 'Mia' });
 </script>`;
   return (
     <Card title="Add tracking" hint="This public key goes into the game. Games can use it to leave data for you, but nobody except you can read it.">
       <div className="copy-row"><code>{session.npub}</code><CopyButton text={session.npub} /></div>
-      {!app ? <Notice>Add a game below. You will then find the code for it here.</Notice> : (
-        <>
-          <Field label="Example for">
-            <select value={app.id} onChange={(e) => setChosen(e.target.value)}>{settings.apps.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
-          </Field>
-          <pre>{snippet}</pre>
-          <div className="row">
-            <CopyButton text={snippet} label="Copy example" />
-            <a href="./sdk/tracker.js" download>Download tracker.js</a>
-            <a href={`./demo.html?key=${session.npub}&app=${app.id}&board=${app.boards[0]?.id ?? 'default'}`} target="_blank" rel="noreferrer">Open test game</a>
-          </div>
-        </>
+      {games.length > 1 && (
+        <Field label="Example for">
+          <select value={app} onChange={(e) => setChosen(e.target.value)}>{games.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
+        </Field>
       )}
+      <pre>{snippet}</pre>
+      <div className="row">
+        <CopyButton text={snippet} label="Copy example" />
+        <a href="./sdk/tracker.js" download>Download tracker.js</a>
+        <a href={`./demo.html?key=${session.npub}&app=${app}&board=${board}`} target="_blank" rel="noreferrer">Open test game</a>
+      </div>
     </Card>
   );
 }
@@ -63,7 +64,12 @@ function Sdk() {
 function Draft<T>({ value, onSave, children }: { value: T; onSave(draft: T): Promise<unknown>; children(draft: T, set: (draft: T) => void): ReactNode }) {
   const stored = JSON.stringify(value);
   const [draft, setDraft] = useState(value);
-  useEffect(() => setDraft(JSON.parse(stored)), [stored]);
+  const before = useRef(stored);
+  useEffect(() => {
+    // New data can change the value at any time. Whoever is typing keeps their draft.
+    setDraft((d) => (JSON.stringify(d) === before.current ? JSON.parse(stored) : d));
+    before.current = stored;
+  }, [stored]);
   const save = useAction(() => onSave(draft));
   const changed = JSON.stringify(draft) !== stored;
   return (
@@ -78,51 +84,52 @@ function Draft<T>({ value, onSave, children }: { value: T; onSave(draft: T): Pro
   );
 }
 
-function Apps() {
-  const { settings, updateSettings } = useApp();
+function Games() {
+  const { settings, games, updateSettings } = useApp();
+  const { hiddenApps } = settings;
   const save = async (apps: AppConfig[]) => {
-    const problem = apps.map(checkApp).find(Boolean) ?? (new Set(apps.map((a) => a.id)).size < apps.length ? 'Two games have the same ID.' : null);
+    const problem = apps.map(checkApp).find(Boolean);
     if (problem) throw new Error(problem);
-    await updateSettings({ apps });
+    // Hidden games are not in the form. They keep their names and limits.
+    await updateSettings({ apps: [...apps, ...settings.apps.filter((a) => hiddenApps.includes(a.id))] });
   };
   return (
-    <Card title="Games" hint="Results outside these limits do not count. That keeps rough forgeries off the leaderboard, but not clever ones.">
-      <Draft value={settings.apps} onSave={save}>
-        {(apps, set) => {
-          const change = (i: number, patch: Partial<AppConfig>) => set(apps.map((a, j) => (j === i ? { ...a, ...patch } : a)));
-          return (
-            <>
-              {apps.map((app, i) => (
-                <fieldset key={i}>
-                  <legend>{app.name || 'New game'}</legend>
-                  <div className="row">
-                    <Field label="Name"><input value={app.name} onChange={(e) => change(i, { name: e.target.value })} /></Field>
-                    <Field label="ID in the SDK"><input className="mono" value={app.id} onChange={(e) => change(i, { id: e.target.value })} /></Field>
-                    <Field label="Address"><input type="url" value={app.url} onChange={(e) => change(i, { url: e.target.value })} /></Field>
-                  </div>
-                  {app.boards.map((board, k) => {
-                    const edit = (patch: Partial<typeof board>) => change(i, { boards: app.boards.map((b, l) => (l === k ? { ...b, ...patch } : b)) });
-                    return (
-                      <div key={k} className="row">
-                        <Field label="Board"><input value={board.name} onChange={(e) => edit({ name: e.target.value })} /></Field>
-                        <Field label="ID"><input className="mono" value={board.id} onChange={(e) => edit({ id: e.target.value })} /></Field>
-                        <Field label="Highest possible score"><input type="number" min="1" value={board.maxPoints} onChange={(e) => edit({ maxPoints: e.target.valueAsNumber || 0 })} /></Field>
-                        <Field label="Shortest round in s"><input type="number" min="0" value={board.minSeconds} onChange={(e) => edit({ minSeconds: e.target.valueAsNumber || 0 })} /></Field>
-                        <button type="button" className="small" onClick={() => change(i, { boards: app.boards.filter((_, l) => l !== k) })}>Remove</button>
-                      </div>
-                    );
-                  })}
-                  <div className="row">
-                    <button type="button" className="small" onClick={() => change(i, { boards: [...app.boards, { id: '', name: '', maxPoints: 1000, minSeconds: 10 }] })}>Add a board</button>
-                    <button type="button" className="small" onClick={() => set(apps.filter((_, j) => j !== i))}>Remove game</button>
-                  </div>
-                </fieldset>
-              ))}
-              <button type="button" className="small" onClick={() => set([...apps, { id: '', name: '', url: 'https://', boards: [{ id: 'default', name: 'Default', maxPoints: 1000, minSeconds: 10 }] }])}>Add a game</button>
-            </>
-          );
-        }}
-      </Draft>
+    <Card title="Games" hint="Games and their leaderboards appear here by themselves as soon as data arrives. If you like, change names or set limits: results outside of them do not count. That keeps rough forgeries off the leaderboard, but not clever ones. The address is only needed for affiliate links.">
+      {games.length === 0 ? <NoGames /> : (
+        <Draft value={games} onSave={save}>
+          {(apps, set) => apps.map((app, i) => {
+            const change = (patch: Partial<AppConfig>) => set(apps.map((a, j) => (j === i ? { ...a, ...patch } : a)));
+            return (
+              <fieldset key={app.id}>
+                <legend>{app.name || app.id}</legend>
+                <div className="row">
+                  <Field label="Name"><input value={app.name} onChange={(e) => change({ name: e.target.value })} /></Field>
+                  <Field label="Address (optional)"><input type="url" value={app.url} placeholder="https://" onChange={(e) => change({ url: e.target.value })} /></Field>
+                  <span className="hint">ID: <code>{app.id}</code></span>
+                </div>
+                {app.boards.map((board, k) => {
+                  const edit = (patch: Partial<typeof board>) => change({ boards: app.boards.map((b, l) => (l === k ? { ...b, ...patch } : b)) });
+                  return (
+                    <div key={board.id} className="row">
+                      <Field label="Leaderboard"><input value={board.name} onChange={(e) => edit({ name: e.target.value })} /></Field>
+                      <Field label="Highest possible score"><input type="number" min="1" placeholder="no limit" value={board.maxPoints ?? ''} onChange={(e) => edit({ maxPoints: e.target.valueAsNumber || null })} /></Field>
+                      <Field label="Shortest round in s"><input type="number" min="0" value={board.minSeconds} onChange={(e) => edit({ minSeconds: e.target.valueAsNumber || 0 })} /></Field>
+                    </div>
+                  );
+                })}
+                <button type="button" className="small" title="Its data no longer appears anywhere. You can undo this at any time."
+                  onClick={() => updateSettings({ hiddenApps: [...hiddenApps, app.id] })}>Hide this game</button>
+              </fieldset>
+            );
+          })}
+        </Draft>
+      )}
+      {hiddenApps.map((id) => (
+        <div key={id} className="copy-row">
+          <span className="hint">Hidden: {settings.apps.find((a) => a.id === id)?.name ?? titleOf(id)}</span>
+          <button type="button" className="small" onClick={() => updateSettings({ hiddenApps: hiddenApps.filter((h) => h !== id) })}>Show again</button>
+        </div>
+      ))}
     </Card>
   );
 }

@@ -2,9 +2,11 @@ import type { Event } from 'nostr-tools/pure';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { archiveName, createArchive, pinToIpfs } from './data/archive';
 import { follow, type RelayReport } from './data/relays';
-import type { Settings } from './data/settings';
+import { usePublicScores, type PublicScores } from './data/publicScores';
+import type { AppConfig, Settings } from './data/settings';
 import { mergeEntries, Store, type Entry } from './data/store';
 import { saveSettings, type Session } from './identity/identity';
+import { gamesOf, type Seen } from './analytics/games';
 import { monthRange } from './analytics/time';
 import { download } from './download';
 import { messageOf } from './errors';
@@ -18,7 +20,11 @@ interface AppState {
   /** Applies settings that have already been stored. */
   adoptSettings(settings: Settings): void;
   store: Store | null;
+  /** Without those of hidden games */
   entries: Entry[];
+  /** Every game that has sent something, unless hidden */
+  games: AppConfig[];
+  publicScores: PublicScores;
   /** Number of relays that push new data right now */
   live: number;
   syncing: boolean;
@@ -167,12 +173,25 @@ export function AppProvider({ initial, onSignOut, children }: Props) {
     return cid;
   }, [store, updateSettings]);
 
+  const publicScores = usePublicScores(session.publicKey, relays);
+  const { apps, hiddenApps } = settings;
+  const shown = useMemo(() => (hiddenApps.length === 0 ? entries : entries.filter((e) => !hiddenApps.includes(e.batch.app))), [entries, hiddenApps]);
+  const games = useMemo(() => gamesOf(apps, seenIn(shown, publicScores), hiddenApps), [apps, shown, publicScores, hiddenApps]);
+
   const value = useMemo<AppState>(() => ({
-    session, setSession, settings, updateSettings, adoptSettings, store, entries, live, syncing, syncError, relayReports, sync, reloadEntries,
+    session, setSession, settings, updateSettings, adoptSettings, store, entries: shown, games, publicScores, live, syncing, syncError, relayReports, sync, reloadEntries,
     archive, signOut: onSignOut,
-  }), [session, settings, updateSettings, adoptSettings, store, entries, live, syncing, syncError, relayReports, sync, reloadEntries, archive, onSignOut]);
+  }), [session, settings, updateSettings, adoptSettings, store, shown, games, publicScores, live, syncing, syncError, relayReports, sync, reloadEntries, archive, onSignOut]);
 
   return <Context.Provider value={value}>{children}</Context.Provider>;
+}
+
+function* seenIn(entries: Entry[], { scores }: PublicScores): Generator<Seen> {
+  for (const { batch } of entries) {
+    yield { app: batch.app };
+    for (const { n, d } of batch.ev) if (n === 'score' && typeof d.board === 'string') yield { app: batch.app, board: d.board };
+  }
+  yield* scores;
 }
 
 /**

@@ -5,6 +5,9 @@ const euro = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'EUR'
 const number = new Intl.NumberFormat('en-GB');
 export const formatEuro = (n: number): string => euro.format(n);
 export const formatNumber = (n: number): string => number.format(n);
+/** 42 s, 3 min 5 s, 2 h 10 min */
+export const formatDuration = (s: number): string =>
+  s < 60 ? `${Math.round(s)} s` : s < 3600 ? `${Math.floor(s / 60)} min ${Math.round(s % 60)} s` : `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min`;
 export const shortAddress = (a: string): string => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
 /** What is wrong with a recipient address, or null. Upper and lower case carry a checksum against typos. */

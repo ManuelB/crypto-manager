@@ -12,7 +12,7 @@ export function dailyVisits(daily: Overview['daily'], apps: AppConfig[]): TopLev
     $schema: SCHEMA,
     width: 'container',
     height: 220,
-    data: { values: daily },
+    data: { values: daily.filter((d) => apps.some((a) => a.id === d.app)) },
     encoding: { x: { ...day, axis: { title: null, format: '%-d %b', tickCount: 8 } } },
     layer: [
       {
