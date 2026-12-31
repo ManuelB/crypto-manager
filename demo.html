@@ -27,6 +27,16 @@
         <button class="primary">Play a round</button>
         <p id="log" class="hint" role="status"></p>
       </form>
+      <form class="card" id="feedback">
+        <h2>Feedback</h2>
+        <p class="hint">Text, a recording or both, encrypted for the owner of the key. Needs the permission above.</p>
+        <label class="field"><span>Text</span><textarea id="feedback-text" rows="3" maxlength="1000"></textarea></label>
+        <div class="row">
+          <button type="button" id="record">Record</button>
+          <button class="primary">Send feedback</button>
+        </div>
+        <p id="feedback-log" class="hint" role="status"></p>
+      </form>
       <section class="card">
         <h2>Public leaderboard</h2>
         <p class="hint">Everyone on the internet can see this leaderboard. Use a pseudonym, not your real name. Without one, you appear as "Player" and five characters.</p>

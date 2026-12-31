@@ -34,6 +34,45 @@ document.getElementById('game')!.addEventListener('submit', (e) => {
   log('Sent. It appears in Crypto Manager by itself.');
 });
 
+// ---------- Feedback: encrypted as well, sent when somebody presses the button ----------
+let recorder: MediaRecorder | null = null;
+let recording: Blob | undefined;
+let began = 0;
+let seconds = 0;
+const note = (text: string) => { document.getElementById('feedback-log')!.textContent = text; };
+const failed = (error: unknown) => note(error instanceof Error ? error.message : String(error));
+
+document.getElementById('record')!.addEventListener('click', async ({ target }) => {
+  const button = target as HTMLButtonElement;
+  if (recorder) return recorder.stop();
+  try {
+    const microphone = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1 } });
+    const chunks: Blob[] = [];
+    recorder = new MediaRecorder(microphone, { audioBitsPerSecond: 16_000 });
+    recorder.ondataavailable = (e) => chunks.push(e.data);
+    recorder.onstop = () => {
+      microphone.getTracks().forEach((t) => t.stop());
+      seconds = (Date.now() - began) / 1000;
+      recording = new Blob(chunks, { type: recorder!.mimeType });
+      recorder = null;
+      button.textContent = 'Record again';
+      note(`Recorded ${Math.round(seconds)} s, ${Math.round(recording.size / 1000)} KB.`);
+    };
+    recorder.start();
+    began = Date.now();
+    button.textContent = 'Stop';
+  } catch (error) {
+    failed(error);
+  }
+});
+document.getElementById('feedback')!.addEventListener('submit', (e) => {
+  e.preventDefault();
+  if (!input('consent').checked || !tracker) return note('Nothing is sent without permission.');
+  note('Sending …');
+  tracker.feedback({ text: input('feedback-text').value, recording, seconds, context: { zone: 'test game' } })
+    .then((delivered) => note(delivered ? 'Thank you! It has arrived.' : 'Thank you! It will be sent as soon as possible.'), failed);
+});
+
 // ---------- Leaderboard: public ----------
 let leaderboard: Leaderboard | null = null;
 let stop = () => {};

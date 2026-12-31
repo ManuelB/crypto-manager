@@ -10,6 +10,8 @@ const csp = (dev: boolean) => [
   `script-src 'self'${dev ? " 'unsafe-inline'" : ''}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data:",
+  // Recordings of players, put together from their packets
+  "media-src blob:",
   `connect-src 'self' https: wss:${dev ? ' ws: http:' : ''}`,
   "manifest-src 'self'",
   "base-uri 'none'",

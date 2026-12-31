@@ -46,7 +46,7 @@ Events leave the browser after two seconds, results at once. If the manager is o
 | `round_abort` | `reason`, `percent` | Where do they give up? |
 | `leaderboard_name`, `sound`, `pause` | | Which buttons are used? |
 
-**Never send names, chat, room codes or anything else a player has typed.**
+**Never send names, chat, room codes or anything else a player has typed.** The one exception is feedback, see [section 5](#5-let-players-give-feedback-optional).
 
 The SDK adds by itself: at the start of a visit `session_start` with the referring website (only its name), language, kind of device, operating system, browser and whether this browser has been here before; `active` with the time the page was visible; and `error` with the kind of error and the line of code, never its message, at most five times per visit.
 
@@ -76,7 +76,27 @@ const stop = leaderboard.watch({}, ({ state, rows }) => {
 - `watch` connects to the relays, which then see the IP address of the player. Call it after the consent.
 - In the manager, "Leaderboard" shows the entries and lets you hide them.
 
-## 5. Allow the relays
+## 5. Let players give feedback (optional)
+
+```js
+const delivered = await tracker.feedback({
+  text: 'The door does not open',                   // up to 1000 characters
+  recording: blob, seconds: 12.4,                   // from MediaRecorder: webm, mp4 or ogg, up to 950 KB
+  context: { level: 3, x: 12.5, version: '96c7e8f' }, // up to eight details that help to find the problem
+});
+```
+
+- Text, recording or both. The SDK adds browser with major version, system, language, size of the window and touch or not.
+- `true` means that the relays have everything. With `false`, it waits in the browser for up to seven days and is sent as soon as possible, also on the next visit. Say thank you in both cases, but in different words.
+- It throws without consent, without content, and if the recording is of another kind or too large. **Call it only when the player presses a button for it**, and say next to it who gets the recording, for how long it is kept (100 days), and that nobody should mention names or addresses.
+- Record with a low bit rate, such as `new MediaRecorder(stream, { audioBitsPerSecond: 16_000 })`. That is 2 KB per second. Stop the microphone right afterwards.
+- For speech to text, use `SpeechRecognition` only with `processLocally = true`, and only if `SpeechRecognition.available({ langs, processLocally: true })` says so. Otherwise the browser sends the voice to its maker.
+- A Content Security Policy needs `media-src blob:` if players can listen to their recording.
+- In the manager, "Feedback" shows it, with "Copy for Claude" as Markdown for a coding agent. If your game has a command that takes a picture of a place, add it to `PICTURES` in `src/app/analytics/feedback.ts`.
+
+[ADR 0013](adr/0013-feedback.md) describes the format.
+
+## 6. Allow the relays
 
 If the game has a Content Security Policy, it has to allow the relays:
 
@@ -86,11 +106,11 @@ connect-src 'self' wss://nos.lol wss://relay.primal.net wss://nostr.mom wss://of
 
 Four of them are in use at a time. If one refuses, for example because of too many requests (HTTP 429), the next one takes over ([ADR 0012](adr/0012-relay-failover.md)). If you pass `relays` of your own, there are no spare ones.
 
-## 6. Check that data arrives
+## 7. Check that data arrives
 
 Open the manager next to the game and play a round. The result appears by itself while the manager says "Live". "Open test game" in the settings sends packets without a game.
 
-## 7. Names, limits and affiliate links (optional)
+## 8. Names, limits and affiliate links (optional)
 
 Under "Settings", "Games", you can change the names that were made from the IDs, and set the highest possible score and the shortest possible round per board. Results outside of these do not count. Set limits before you offer a prize. Affiliate links need the address of the game.
 

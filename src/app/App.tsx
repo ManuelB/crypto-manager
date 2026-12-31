@@ -6,6 +6,7 @@ import { Activity } from './views/Activity';
 import { Affiliates } from './views/Affiliates';
 import { Contests } from './views/Contests';
 import { Donations } from './views/Donations';
+import { Feedback } from './views/Feedback';
 import { Leaderboard } from './views/Leaderboard';
 import { Login } from './views/Login';
 import { Overview } from './views/Overview';
@@ -15,6 +16,7 @@ import { NETWORKS } from './chain/networks';
 const VIEWS = {
   overview: { title: 'Overview', view: Overview },
   activity: { title: 'Activity', view: Activity },
+  feedback: { title: 'Feedback', view: Feedback },
   leaderboard: { title: 'Leaderboard', view: Leaderboard },
   affiliates: { title: 'Affiliates', view: Affiliates },
   contests: { title: 'Contests', view: Contests },
@@ -31,7 +33,8 @@ export function App() {
 }
 
 function Shell() {
-  const { settings, live, syncing, syncError, sync, signOut } = useApp();
+  const { settings, feedbacks, live, syncing, syncError, sync, signOut } = useApp();
+  const fresh = feedbacks.filter((f) => !(f.id in settings.feedbackDone)).length;
   const id = useRoute();
   const { view: View } = VIEWS[id];
   useEffect(() => { document.title = `${VIEWS[id].title} · Crypto Manager`; }, [id]);
@@ -40,7 +43,7 @@ function Shell() {
       <nav aria-label="Sections">
         <strong className="brand">Crypto Manager</strong>
         {Object.entries(VIEWS).map(([key, { title }]) => (
-          <a key={key} href={`#${key}`} aria-current={key === id ? 'page' : undefined}>{title}</a>
+          <a key={key} href={`#${key}`} aria-current={key === id ? 'page' : undefined}>{title}{key === 'feedback' && fresh > 0 && <span className="count" title={`${fresh} new`}>{fresh > 99 ? '99+' : fresh}</span>}</a>
         ))}
         <div className="nav-foot">
           <span className={`chip ${NETWORKS[settings.network].test ? '' : 'live'}`}>{NETWORKS[settings.network].name}</span>

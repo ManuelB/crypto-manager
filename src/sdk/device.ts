@@ -17,3 +17,11 @@ export function device(): { device: string; os: string; browser: string } {
     ], userAgent),
   };
 }
+
+/** "Chrome 159, Android": with the version, because feedback is about problems that need to be reproduced */
+export function browserVersion(): string {
+  const { browser, os } = device();
+  const { userAgent } = navigator;
+  const version = /(?:Edg|OPR|SamsungBrowser|Firefox|FxiOS|CriOS)[^/ ]*\/(\d+)/.exec(userAgent) ?? /(?:Chrome|Version)\/(\d+)/.exec(userAgent);
+  return `${browser} ${version?.[1] ?? ''}`.trim() + `, ${os}`;
+}

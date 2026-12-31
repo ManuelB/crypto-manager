@@ -1,3 +1,5 @@
+import type { Piece } from './feedback';
+
 /**
  * The format in which games deposit data. Shared by the SDK and the app.
  *
@@ -41,6 +43,8 @@ export interface Batch {
   /** Wallet address of the affiliate who referred the visit */
   ref?: string;
   ev: TrackEvent[];
+  /** Feedback, or a part of it. Not checked by cleanBatch, see packet.ts. */
+  fb?: Piece;
 }
 
 const APP = /^[a-z][a-z0-9-]{0,39}$/;
@@ -48,8 +52,8 @@ const NAME = /^[a-z][a-z0-9_]{0,39}$/;
 const ID = /^[A-Za-z0-9_-]{8,32}$/;
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 const MAX_EVENTS = 200;
-const MAX_FIELDS = 12;
-const MAX_TEXT = 64;
+export const MAX_FIELDS = 12;
+export const MAX_TEXT = 64;
 
 export const isAppId = (v: unknown): v is string => typeof v === 'string' && APP.test(v);
 export const isWalletAddress = (v: unknown): v is `0x${string}` => typeof v === 'string' && ADDRESS.test(v);

@@ -7,6 +7,7 @@ import { usePublicScores, type PublicScores } from './data/publicScores';
 import type { AppConfig, Settings } from './data/settings';
 import { mergeEntries, Store, type Entry } from './data/store';
 import { saveSettings, type Session } from './identity/identity';
+import { feedbacksOf, type Feedback } from './analytics/feedback';
 import { gamesOf, type Seen } from './analytics/games';
 import { monthRange } from './analytics/time';
 import { download } from './download';
@@ -21,8 +22,10 @@ interface AppState {
   /** Applies settings that have already been stored. */
   adoptSettings(settings: Settings): void;
   store: Store | null;
-  /** Without those of hidden games */
+  /** Statistics, without those of hidden games */
   entries: Entry[];
+  /** Newest first, without that of hidden games */
+  feedbacks: Feedback[];
   /** Every game that has sent something, unless hidden */
   games: AppConfig[];
   publicScores: PublicScores;
@@ -180,13 +183,15 @@ export function AppProvider({ initial, onSignOut, children }: Props) {
   const names = useMemo(() => new Map(publicScores.scores.map((s) => [playerId(s.player), s.name])), [publicScores]);
   const nameOf = useCallback((player: string) => names.get(player) ?? playerName(player), [names]);
   const { apps, hiddenApps } = settings;
-  const shown = useMemo(() => (hiddenApps.length === 0 ? entries : entries.filter((e) => !hiddenApps.includes(e.batch.app))), [entries, hiddenApps]);
-  const games = useMemo(() => gamesOf(apps, seenIn(shown, publicScores), hiddenApps), [apps, shown, publicScores, hiddenApps]);
+  const visible = useMemo(() => (hiddenApps.length === 0 ? entries : entries.filter((e) => !hiddenApps.includes(e.batch.app))), [entries, hiddenApps]);
+  const shown = useMemo(() => visible.filter((e) => !e.batch.fb), [visible]);
+  const feedbacks = useMemo(() => feedbacksOf(visible), [visible]);
+  const games = useMemo(() => gamesOf(apps, seenIn(visible, publicScores), hiddenApps), [apps, visible, publicScores, hiddenApps]);
 
   const value = useMemo<AppState>(() => ({
-    session, setSession, settings, updateSettings, adoptSettings, store, entries: shown, games, publicScores, nameOf, live, syncing, syncError, relayReports, sync, reloadEntries,
+    session, setSession, settings, updateSettings, adoptSettings, store, entries: shown, feedbacks, games, publicScores, nameOf, live, syncing, syncError, relayReports, sync, reloadEntries,
     archive, signOut: onSignOut,
-  }), [session, settings, updateSettings, adoptSettings, store, shown, games, publicScores, nameOf, live, syncing, syncError, relayReports, sync, reloadEntries, archive, onSignOut]);
+  }), [session, settings, updateSettings, adoptSettings, store, shown, feedbacks, games, publicScores, nameOf, live, syncing, syncError, relayReports, sync, reloadEntries, archive, onSignOut]);
 
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

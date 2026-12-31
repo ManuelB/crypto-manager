@@ -1,5 +1,6 @@
 import { decrypt, encrypt, getConversationKey } from 'nostr-tools/nip44';
 import { finalizeEvent, verifyEvent, type Event } from 'nostr-tools/pure';
+import { cleanPiece } from './feedback';
 import { playerId } from './player';
 import { cleanBatch, RETENTION_DAYS, TRACK_KIND, type Batch } from './protocol';
 
@@ -38,7 +39,10 @@ export function openPacket(event: Event, ownerKey: Uint8Array, owner: string): B
     // Otherwise another recipient could pass on what a player has sent to them.
     const forOwner = inner.kind === TRACK_KIND && inner.tags.some((t) => t[0] === 'p' && t[1] === owner);
     if (!forOwner || Math.abs(inner.created_at - event.created_at) > MAX_DRIFT_S || !verifyEvent(inner)) return null;
-    return cleanBatch(JSON.parse(inner.content), playerId(inner.pubkey));
+    const packed = JSON.parse(inner.content);
+    const batch = cleanBatch(packed, playerId(inner.pubkey));
+    const fb = cleanPiece(packed?.fb);
+    return batch && fb ? { ...batch, fb } : batch;
   } catch {
     return null;
   }

@@ -8,6 +8,7 @@ Statistics, leaderboards, an affiliate program, contests and donations for brows
 | --- | --- |
 | Overview, Leaderboard | Games deposit encrypted data with a small SDK, only you can read it. While the app is open, new data appears within a second |
 | Public leaderboard | The best results of all players, live for everyone and without a server. They get there by themselves, as "Player 3f2a9" or under a pseudonym. You can hide unsuitable names |
+| Feedback | What players say or write, encrypted. Listen to it, turn it into text on your own device, and copy it as Markdown for a coding agent, clearly marked as the words of strangers |
 | Affiliates | Whoever sends players with `?ref=<their address>` gets a commission |
 | Contests | Prize money is locked in a smart contract, for the most points or the most traffic in a month |
 | Donations | Collect for an organization that claims the money with the key of its TLS certificate. After 90 days the rest goes to an address of your choice |
@@ -64,7 +65,7 @@ Every push to `main` runs the unit tests and publishes the app on GitHub Pages (
 ## Layout
 
 ```
-src/sdk        SDK for games: statistics and public leaderboard
+src/sdk        SDK for games: statistics, feedback and public leaderboard
 src/app        The manager
 src/donate     Public donation page
 src/shared     Data formats used by SDK and manager

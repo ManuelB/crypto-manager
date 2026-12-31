@@ -1,4 +1,4 @@
-import { DEFAULT_RELAYS, isAppId } from '../../shared/protocol';
+import { DEFAULT_RELAYS, isAppId, RETENTION_DAYS } from '../../shared/protocol';
 
 export interface Board {
   id: string;
@@ -66,6 +66,8 @@ export interface Settings {
   bundlerUrl: string;
   pinataJwt: string;
   archives: ArchiveRecord[];
+  /** Feedback that has been dealt with: ID and time. Forgotten together with the feedback, see markFeedback. */
+  feedbackDone: Record<string, number>;
 }
 
 export const defaultSettings = (wallet: WalletInfo | null): Settings => ({
@@ -80,12 +82,22 @@ export const defaultSettings = (wallet: WalletInfo | null): Settings => ({
   bundlerUrl: '',
   pinataJwt: '',
   archives: [],
+  feedbackDone: {},
 });
 
 /** Adds fields that an older version of the app did not know. */
 export function upgradeSettings(stored: Partial<Settings>): Settings {
   const base = defaultSettings(stored.wallet ?? null);
   return { ...base, ...stored, affiliate: { ...base.affiliate, ...stored.affiliate } };
+}
+
+const MAX_DONE = 1000;
+/** The settings have to stay small enough for the relays, so what is too old to be shown is dropped. */
+export function markFeedback(marked: Record<string, number>, list: readonly { id: string; at: number }[], done: boolean): Record<string, number> {
+  const next = new Map(Object.entries(marked));
+  for (const { id, at } of list) if (done) next.set(id, at); else next.delete(id);
+  const oldest = Date.now() / 1000 - RETENTION_DAYS * 86_400;
+  return Object.fromEntries([...next].filter(([, at]) => at > oldest).sort((a, b) => b[1] - a[1]).slice(0, MAX_DONE));
 }
 
 export function checkApp(app: AppConfig): string | null {
